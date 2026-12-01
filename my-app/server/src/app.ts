@@ -93,7 +93,8 @@ app.use('/api/operator/orders', operatorOrderRoutes);
 app.use('/api/operator', operatorResetRoutes);
 
 
-InitialCitySeeder.seed()
+pool.query('ALTER TABLE public."MenuItems" ADD COLUMN IF NOT EXISTS "imageUrl" text;')
+  .then(() => InitialCitySeeder.seed())
   .then(() => SeedAccountLoader.load())
   .then(async () => {
     console.log('Database seeders completed successfully.');

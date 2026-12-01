@@ -12,6 +12,13 @@ interface Props {
   onError: (error: string) => void;
 }
 
+const demoAccounts = [
+  { label: 'Caramel the Customer', username: 'seed_customer' },
+  { label: 'Cupcake the Courier', username: 'seed_courier' },
+  { label: 'Sorbet the Staff', username: 'seed_staff' },
+  { label: 'Oreo the Operator', username: 'seed_operator' },
+] as const;
+
 export const LoginPanel: React.FC<Props> = ({ onLoginSuccess, onError }) => {
   const [accountName, setAccountName] = useState('');
   const [password, setPassword] = useState('');
@@ -73,6 +80,21 @@ export const LoginPanel: React.FC<Props> = ({ onLoginSuccess, onError }) => {
       >
         {loading ? 'Logging in...' : 'Log In'}
       </button>
+      <div className="demo-login-fillers" aria-label="Fill demo login credentials">
+        {demoAccounts.map(({ label, username }) => (
+          <button
+            key={username}
+            type="button"
+            className="btn btn-secondary demo-login-filler"
+            onClick={() => {
+              setAccountName(username);
+              setPassword('pass123');
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </form>
   );
 };

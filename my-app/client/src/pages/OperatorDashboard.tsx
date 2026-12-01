@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { MapWidget } from '../components/MapWidget';
+import type { MapMarker } from '../components/mapTypes';
 import {
   getOperatorOrders,
   getOperatorLedgerHistory,
@@ -52,12 +52,6 @@ function formatDisplayText(value: string): string {
     ));
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[character] ?? character);
-}
-
 export default function OperatorDashboard({ token }: { token: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get('view');
@@ -89,7 +83,34 @@ export default function OperatorDashboard({ token }: { token: string }) {
   const [orders, setOrders] = useState<OperatorOrder[]>([]);
   const [ordersError, setOrdersError] = useState('');
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const mapElement = useRef<HTMLDivElement>(null);
+  const mapMarkers = useMemo<MapMarker[]>(() => {
+    if (!data) return [];
+    return [
+      ...data.restaurants.map(restaurant => ({
+        id: restaurant.restaurantId,
+        latitude: restaurant.latitude,
+        longitude: restaurant.longitude,
+        name: restaurant.restaurantName,
+        status: restaurant.status,
+        kind: 'restaurant' as const,
+        symbol: 'R',
+        queueLevel: restaurant.preparationQueueLevel,
+        queueCount: restaurant.preparationQueueCount,
+      })),
+      ...data.couriers.map(courier => ({
+        id: courier.id,
+        latitude: courier.latitude,
+        longitude: courier.longitude,
+        name: courier.name,
+        status: courier.status,
+        kind: 'courier' as const,
+        symbol: 'C',
+      })),
+    ];
+  }, [data]);
+  const handleMapTileError = useCallback(() => {
+    setMapTileError('Map tiles could not be loaded. Check your connection and retry the map.');
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -270,49 +291,6 @@ export default function OperatorDashboard({ token }: { token: string }) {
     setMapLoading(true);
     setRefreshVersion(version => version + 1);
   }
-
-  useEffect(() => {
-    if (view !== 'overview' || mapLoading || !data || !mapElement.current || (data.restaurants.length === 0 && data.couriers.length === 0)) return;
-
-    const map = L.map(mapElement.current, { zoomControl: true, scrollWheelZoom: true });
-    const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-    });
-    tileLayer.on('tileerror', () => {
-      setMapTileError('Map tiles could not be loaded. Check your connection and retry the map.');
-    });
-    tileLayer.addTo(map);
-
-    const locations: L.LatLngExpression[] = [];
-    const addMarker = (latitude: number, longitude: number, kind: 'restaurant' | 'courier', name: string, status: string, preparationQueueCount?: number, preparationQueueLevel?: 'long' | 'building' | 'short') => {
-      const point: L.LatLngExpression = [latitude, longitude];
-      locations.push(point);
-      const letter = kind === 'restaurant' ? 'R' : 'C';
-      const icon = L.divIcon({
-        className: 'location-marker-icon',
-        html: `<span class="location-marker ${kind}-marker${preparationQueueLevel ? ` queue-${preparationQueueLevel}` : ''}" title="${escapeHtml(name)}"><span class="marker-letter">${letter}</span><i class="status-dot status-${statusClass(status)}"></i></span>`,
-        iconSize: [36, 36],
-        iconAnchor: [18, 18]
-      });
-      const queueDetail = preparationQueueLevel
-        ? `<br>Preparation queue: <strong>${preparationQueueLevel}</strong> (${preparationQueueCount} queued)`
-        : '';
-      L.marker(point, { icon, zIndexOffset: kind === 'restaurant' ? 1000 : 0 })
-        .bindTooltip(`<strong>${escapeHtml(name)}</strong><br>${escapeHtml(status)}${queueDetail}`, { direction: 'top', offset: [0, -16] })
-        .bindPopup(`<strong>${escapeHtml(name)}</strong><br>${escapeHtml(status)}${queueDetail}`)
-        .addTo(map);
-    };
-
-    data.restaurants.forEach(restaurant => addMarker(restaurant.latitude, restaurant.longitude, 'restaurant', restaurant.restaurantName, restaurant.status, restaurant.preparationQueueCount, restaurant.preparationQueueLevel));
-    data.couriers.forEach(courier => addMarker(courier.latitude, courier.longitude, 'courier', courier.name, courier.status));
-
-    if (locations.length === 1) map.setView(locations[0], 14);
-    else if (locations.length > 1) map.fitBounds(L.latLngBounds(locations), { padding: [56, 56], maxZoom: 15 });
-    else map.setView([45.5017, -73.5673], 12);
-
-    return () => { map.remove(); };
-  }, [data, mapLoading, view]);
 
   return (
     <section className="operator-dashboard">
@@ -557,7 +535,12 @@ export default function OperatorDashboard({ token }: { token: string }) {
                       <strong>No locations to display</strong>
                       <span>There are no restaurants or on-duty couriers in the current dataset.</span>
                     </div>
-                  : <div ref={mapElement} className="operator-map" role="application" aria-label="Interactive map of restaurants and on-duty couriers" />}
+                  : <MapWidget
+                      markers={mapMarkers}
+                      className="operator-map"
+                      ariaLabel="Interactive map of restaurants and on-duty couriers"
+                      onTileError={handleMapTileError}
+                    />}
               </div>
               {mapTileError && (
                 <p className="operator-map-tile-error" role="alert">

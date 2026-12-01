@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { MapWidget } from '../components/MapWidget';
+import { getCourierMapMarkers } from '../components/courierMapMarkers';
 import {
   confirmDelivery,
   confirmPickup,
@@ -140,6 +142,16 @@ export default function CourierDashboard({ token }: CourierDashboardProps) {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [mapTileError, setMapTileError] = useState<string | null>(null);
+  const deliveryMapMarkers = useMemo(() => getCourierMapMarkers(
+    courier?.pickupRestaurant ?? null,
+    courier?.currentOrderStatus === 'picked_up' ? courier.customerLocation : null,
+    courier?.currentOrderId ?? courier?.currentOfferId ?? null,
+    courier?.currentOrderStatus ?? courier?.currentOfferStatus ?? 'ready'
+  ), [courier]);
+  const handleMapTileError = useCallback(() => {
+    setMapTileError('Map tiles could not be loaded. Check your connection.');
+  }, []);
 
   const refreshCourier = useCallback(async () => {
     const currentCourier = await getCurrentCourier(token);
@@ -431,6 +443,32 @@ export default function CourierDashboard({ token }: CourierDashboardProps) {
               </div>
             </section>
           </div>
+          <section className="courier-action-section courier-pickup-map-section" aria-labelledby="courier-pickup-map-heading">
+            <div className="courier-section-heading">
+              <h2 id="courier-pickup-map-heading">Pickup and delivery locations</h2>
+              <p>{courier.pickupRestaurant
+                ? `Pickup at ${courier.pickupRestaurant.restaurantName}.${courier.currentOrderStatus === 'picked_up' && courier.customerLocation ? ' The delivery destination is shown too.' : ''}`
+                : 'A pickup location will appear when a delivery offer or active order is assigned.'}</p>
+            </div>
+            {mapTileError && <p className="alert alert-error" role="alert">{mapTileError}</p>}
+            {courier.currentOrderStatus === 'picked_up' && !courier.customerLocation && (
+              <p className="alert alert-error" role="alert">
+                Customer coordinates are not available for this order.
+              </p>
+            )}
+            {deliveryMapMarkers.length > 0 ? (
+              <div className="courier-pickup-map-shell">
+                <MapWidget
+                  markers={deliveryMapMarkers}
+                  ariaLabel="Map showing the pickup restaurant and customer delivery location"
+                  className="courier-pickup-map"
+                  onTileError={handleMapTileError}
+                />
+              </div>
+            ) : (
+              <p className="muted" role="status">No pickup location is available yet.</p>
+            )}
+          </section>
           </>}
           {view === 'history' && <CourierOrderHistory token={token} />}
         </>

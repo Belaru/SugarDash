@@ -17,16 +17,29 @@ interface CourierRow {
   courierStatus: CourierStatus;
   currentOrderId: string | null;
   currentOrderStatus: string | null;
+  currentOrderRestaurantName: string | null;
+  currentOrderRestaurantPosition: string | null;
+  currentCustomerLatitude: number | null;
+  currentCustomerLongitude: number | null;
   currentOfferId: string | null;
   currentOfferStatus: string | null;
   currentOfferRestaurantName: string | null;
+  currentOfferRestaurantPosition: string | null;
+}
+
+export interface CourierPickupRestaurant {
+  restaurantName: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface CourierWithOrderStatus extends Courier {
   currentOrderStatus: string | null;
+  customerLocation: Coordinates | null;
   currentOfferId: string | null;
   currentOfferStatus: string | null;
   currentOfferRestaurantName: string | null;
+  pickupRestaurant: CourierPickupRestaurant | null;
 }
 
 function mapCourier(row: CourierRow): CourierWithOrderStatus {
@@ -38,13 +51,39 @@ function mapCourier(row: CourierRow): CourierWithOrderStatus {
       ? null
       : String(row.currentOrderId)
   );
+  const customerLocation = row.currentOrderStatus === 'picked_up'
+    && typeof row.currentCustomerLatitude === 'number'
+    && Number.isFinite(row.currentCustomerLatitude)
+    && Math.abs(row.currentCustomerLatitude) <= 90
+    && typeof row.currentCustomerLongitude === 'number'
+    && Number.isFinite(row.currentCustomerLongitude)
+    && Math.abs(row.currentCustomerLongitude) <= 180
+    ? {
+      latitude: row.currentCustomerLatitude,
+      longitude: row.currentCustomerLongitude,
+    }
+    : null;
   return Object.assign(courier, {
     currentOrderStatus: row.currentOrderStatus,
+    customerLocation,
     currentOfferId: row.currentOfferId === null
       ? null
       : String(row.currentOfferId),
     currentOfferStatus: row.currentOfferStatus,
     currentOfferRestaurantName: row.currentOfferRestaurantName,
+    pickupRestaurant: row.currentOrderId !== null
+      ? row.currentOrderRestaurantName && row.currentOrderRestaurantPosition
+        ? {
+          restaurantName: row.currentOrderRestaurantName,
+          ...parseCoordinates(row.currentOrderRestaurantPosition),
+        }
+        : null
+      : row.currentOfferRestaurantName && row.currentOfferRestaurantPosition
+        ? {
+          restaurantName: row.currentOfferRestaurantName,
+          ...parseCoordinates(row.currentOfferRestaurantPosition),
+        }
+        : null,
   });
 }
 
@@ -58,17 +97,32 @@ export class PostgresCourierStore implements ICourierStore {
       c."courierStatus",
       active.order_id AS "currentOrderId",
       active."currentOrderStatus",
+      active."currentOrderRestaurantName",
+      active."currentOrderRestaurantPosition",
+      active."currentCustomerLatitude",
+      active."currentCustomerLongitude",
       offer.order_id AS "currentOfferId",
       offer."currentOfferStatus",
-      offer."currentOfferRestaurantName"
+      offer."currentOfferRestaurantName",
+      offer."currentOfferRestaurantPosition"
     FROM public."Courier" c
     JOIN public."Account" a
       ON a."accountID" = c."accountID"
     LEFT JOIN LATERAL (
-      SELECT ca.order_id, o."orderStatus" AS "currentOrderStatus"
+      SELECT
+        ca.order_id,
+        o."orderStatus" AS "currentOrderStatus",
+        r."restaurantName" AS "currentOrderRestaurantName",
+        r."restaurantPosition" AS "currentOrderRestaurantPosition",
+        customer.latitude AS "currentCustomerLatitude",
+        customer.longitude AS "currentCustomerLongitude"
       FROM public.courier_assignments ca
       JOIN public.orders o
         ON o.order_id = ca.order_id
+      LEFT JOIN public."Restaurant" r
+        ON r."restaurantID" = o."restaurantID"
+      LEFT JOIN public."Customer" customer
+        ON customer."accountID" = o."customerID"
       WHERE ca.courier_id = c."accountID"
         AND ca.unassigned_at IS NULL
       LIMIT 1
@@ -77,7 +131,8 @@ export class PostgresCourierStore implements ICourierStore {
       SELECT
         o.order_id,
         o."orderStatus" AS "currentOfferStatus",
-        r."restaurantName" AS "currentOfferRestaurantName"
+        r."restaurantName" AS "currentOfferRestaurantName",
+        r."restaurantPosition" AS "currentOfferRestaurantPosition"
       FROM public.ready_order_details d
       JOIN public.orders o
         ON o.order_id = d.order_id

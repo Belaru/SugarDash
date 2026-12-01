@@ -92,7 +92,8 @@ CREATE TABLE IF NOT EXISTS "public"."MenuItems" (
     "itemName" "text" NOT NULL,
     "itemPrice" double precision NOT NULL,
     "itemStatus" character varying NOT NULL,
-    "menuID" bigint NOT NULL
+    "menuID" bigint NOT NULL,
+    "imageUrl" "text"
 );
 
 

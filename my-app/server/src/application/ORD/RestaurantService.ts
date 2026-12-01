@@ -5,6 +5,7 @@ import { RestaurantStatus } from '../../domain/ORD/RestaurantStatus.js';
 import { MenuItemStatus } from '../../domain/ORD/MenuItemStatus.js';
 import type { MenuItem } from '../../domain/ORD/MenuItem.js';
 import { MenuService, type DatabaseQuery } from './MenuService.js';
+import { parseCoordinates } from '../DLV/Coordinates.js';
 
 interface RestaurantRow extends Record<string, unknown> {
   restaurantID: string | number;
@@ -17,9 +18,19 @@ export interface RestaurantDetails {
   restaurantId: number;
   restaurantName: string;
   status: RestaurantStatus;
+  latitude: number;
+  longitude: number;
+  activeCouriers?: RestaurantCourierLocation[];
   menuItems: MenuItem[];
   averageRating: number | null;
   ratingCount: number;
+}
+
+export interface RestaurantCourierLocation {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface RestaurantRatingLookup {
@@ -117,7 +128,7 @@ export class RestaurantService {
 
   public async getRestaurantForStaff(accountId: string): Promise<RestaurantDetails | null> {
     const result = await this.query(
-      `SELECT r."restaurantID", r."restaurantName", r."restaurantStatus"
+      `SELECT r."restaurantID", r."restaurantName", r."restaurantPosition", r."restaurantStatus"
        FROM public."Restaurant" r
        JOIN public."RestaurantStaff" rs
          ON rs."restaurantID" = r."restaurantID"
@@ -132,7 +143,35 @@ export class RestaurantService {
       return null;
     }
 
-    return this.buildRestaurantDetails(row);
+    const details = await this.buildRestaurantDetails(row);
+    const couriers = await this.query(
+      `SELECT DISTINCT c."accountID", a."accountName", c."courierPosition"
+       FROM public.orders o
+       JOIN public.courier_assignments ca
+         ON ca.order_id = o.order_id
+        AND ca.unassigned_at IS NULL
+       JOIN public."Courier" c
+         ON c."accountID" = ca.courier_id
+       JOIN public."Account" a
+         ON a."accountID" = c."accountID"
+       WHERE o."restaurantID" = $1
+         AND o."orderStatus" = 'picked_up'
+       ORDER BY c."accountID";`,
+      [details.restaurantId]
+    );
+    const activeCouriers = couriers.rows.map((courier) => {
+      const courierId = parseId(courier.accountID, 'accountID');
+      if (typeof courier.accountName !== 'string' || typeof courier.courierPosition !== 'string') {
+        throw new Error(`Invalid courier location returned for restaurant ${details.restaurantId}.`);
+      }
+      return {
+        id: String(courierId),
+        name: courier.accountName,
+        ...parseCoordinates(courier.courierPosition),
+      };
+    });
+
+    return { ...details, activeCouriers };
   }
 
   public async updateMenuItemStatusForStaff(
@@ -147,9 +186,10 @@ export class RestaurantService {
     accountId: string,
     itemId: number,
     itemName: string,
-    price: number
+    price: number,
+    imageUrl: string | null
   ): Promise<MenuItem | null> {
-    return this.menuService.updateItemDetailsForStaff(accountId, itemId, itemName, price);
+    return this.menuService.updateItemDetailsForStaff(accountId, itemId, itemName, price, imageUrl);
   }
 
   public async pauseRestaurantForStaff(accountId: string): Promise<RestaurantDetails | null> {
@@ -198,7 +238,7 @@ export class RestaurantService {
       `UPDATE public."Restaurant" r
        SET "restaurantStatus" = $1
        WHERE ${conditions.join(' AND ')}
-       RETURNING r."restaurantID", r."restaurantName", r."restaurantStatus";`,
+       RETURNING r."restaurantID", r."restaurantName", r."restaurantPosition", r."restaurantStatus";`,
       values
     );
 
@@ -214,10 +254,13 @@ export class RestaurantService {
     row: Record<string, unknown>
   ): Promise<RestaurantDetails> {
     const restaurantId = parseId(row.restaurantID, 'restaurantID');
-    if (typeof row.restaurantName !== 'string' || typeof row.restaurantStatus !== 'string') {
+    if (typeof row.restaurantName !== 'string'
+      || typeof row.restaurantPosition !== 'string'
+      || typeof row.restaurantStatus !== 'string') {
       throw new Error(`Invalid restaurant data returned for restaurant ${restaurantId}.`);
     }
 
+    const [latitude, longitude] = parsePosition(row.restaurantPosition, restaurantId);
     const menu = await this.menuService.getMenuForRestaurant(restaurantId);
     let averageRating: number | null = null;
     let ratingCount = 0;
@@ -235,6 +278,8 @@ export class RestaurantService {
       restaurantId,
       restaurantName: row.restaurantName,
       status: parseRestaurantStatus(row.restaurantStatus, restaurantId),
+      latitude,
+      longitude,
       menuItems: menu.items,
       averageRating,
       ratingCount,

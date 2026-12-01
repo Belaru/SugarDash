@@ -1,5 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { MapWidget } from '../components/MapWidget';
+import { getRestaurantStaffMapMarkers } from '../components/restaurantStaffMapMarkers';
 import { listRestaurantOrders, updateRestaurantOrder, type RestaurantOrderAction } from '../api/orders';
 import {
 	getMyRestaurant,
@@ -18,6 +20,7 @@ interface MenuItemEdit {
 	itemId: number;
 	itemName: string;
 	price: string;
+	imageUrl: string;
 }
 
 type RestaurantView = 'orders' | 'history' | 'menu';
@@ -58,6 +61,15 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 	const [editingMenuItem, setEditingMenuItem] = useState<MenuItemEdit | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [orderActionError, setOrderActionError] = useState<{ orderId: number; message: string } | null>(null);
+	const [mapTileError, setMapTileError] = useState<string | null>(null);
+	const [mapRefreshError, setMapRefreshError] = useState<string | null>(null);
+	const restaurantMapMarkers = useMemo(
+		() => restaurant ? getRestaurantStaffMapMarkers(restaurant) : [],
+		[restaurant]
+	);
+	const handleMapTileError = useCallback(() => {
+		setMapTileError('Map tiles could not be loaded. Check your connection.');
+	}, []);
 	const currentOrders = orders.filter((order) => !historicalOrderStatuses.has(order.orderStatus));
 	const historicalOrders = orders.filter((order) => historicalOrderStatuses.has(order.orderStatus));
 
@@ -81,6 +93,44 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 				if (active) setLoading(false);
 			});
 		return () => { active = false; };
+	}, [token]);
+
+	useEffect(() => {
+		let active = true;
+		let timeoutId: number;
+
+		const refreshCourierLocations = async () => {
+			try {
+				const latestRestaurant = await getMyRestaurant(token);
+				if (active) {
+					setRestaurant((current) => current ? {
+						...current,
+						latitude: latestRestaurant.latitude,
+						longitude: latestRestaurant.longitude,
+						activeCouriers: latestRestaurant.activeCouriers ?? [],
+					} : latestRestaurant);
+					setMapRefreshError(null);
+				}
+			} catch (requestError: unknown) {
+				if (active) {
+					setMapRefreshError(
+						requestError instanceof Error
+							? requestError.message
+							: 'Could not refresh picked-up courier locations.'
+					);
+				}
+			}
+
+			if (active) {
+				timeoutId = window.setTimeout(() => void refreshCourierLocations(), 10_000);
+			}
+		};
+
+		timeoutId = window.setTimeout(() => void refreshCourierLocations(), 10_000);
+		return () => {
+			active = false;
+			window.clearTimeout(timeoutId);
+		};
 	}, [token]);
 
 	async function refreshDashboard() {
@@ -146,6 +196,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 			await updateMyMenuItemDetails(token, editingMenuItem.itemId, {
 				name: editingMenuItem.itemName.trim(),
 				price: Number(editingMenuItem.price),
+				imageUrl: editingMenuItem.imageUrl.trim() || null,
 			});
 			setEditingMenuItem(null);
 			await refreshDashboard();
@@ -179,6 +230,26 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 					)}
 				</div>
 			)}
+			{restaurant && (
+				<section className="restaurant-location-section" aria-labelledby="restaurant-location-heading">
+					<h2 id="restaurant-location-heading">Restaurant and picked-up courier locations</h2>
+					<p className="muted">R marks this restaurant; C marks couriers carrying an order from it.</p>
+					{mapRefreshError && (
+						<p className="alert alert-error" role="alert">
+							Could not refresh courier locations. Showing the last loaded data. {mapRefreshError}
+						</p>
+					)}
+					{mapTileError && <p className="alert alert-error" role="alert">{mapTileError}</p>}
+					<div className="restaurant-map-shell">
+						<MapWidget
+							markers={restaurantMapMarkers}
+							ariaLabel={`Map showing ${restaurant.restaurantName}`}
+							className="restaurant-location-map"
+							onTileError={handleMapTileError}
+						/>
+					</div>
+				</section>
+			)}
 			{loading && <p className="muted" role="status">Loading your restaurant workspace…</p>}
 			{error && <div role="alert" className="alert alert-error">{error}</div>}
 			<nav className="view-tabs" aria-label="Restaurant pages">
@@ -188,6 +259,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 			</nav>
 			{view === 'menu' && <>
 			<h3>Menu & Availability</h3>
+			<p className="muted">Add a public HTTP(S) image URL to show a photo on the customer menu.</p>
 			{restaurant && restaurant.menuItems.length === 0 && (
 				<p className="muted">No menu items for this restaurant.</p>
 			)}
@@ -198,6 +270,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 							<tr>
 								<th scope="col">Item</th>
 								<th scope="col">Price</th>
+								<th scope="col">Image URL</th>
 								<th scope="col">Availability</th>
 								<th scope="col" className="col-actions">Action</th>
 							</tr>
@@ -240,6 +313,26 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 											<td>${item.price.toFixed(2)}</td>
 										</>
 									)}
+									<td>
+										{editingMenuItem?.itemId === item.itemId ? (
+											<input
+												className="menu-image-url-field"
+												type="url"
+												aria-label={`Image URL for ${item.itemName}`}
+												placeholder="https://example.com/image.jpg"
+												maxLength={2048}
+												value={editingMenuItem.imageUrl}
+												onChange={(event) => setEditingMenuItem({
+													...editingMenuItem,
+													imageUrl: event.target.value,
+												})}
+											/>
+										) : item.imageUrl ? (
+											<img className="menu-image-preview" src={item.imageUrl} alt="" />
+										) : (
+											<span className="muted">No image</span>
+										)}
+									</td>
 									<td>{item.status === 'available' ? 'Available' : 'Sold Out'}</td>
 									<td className="menu-item-actions-cell">
 										<div className="menu-item-actions">
@@ -273,6 +366,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 															itemId: item.itemId,
 															itemName: item.itemName,
 															price: String(item.price),
+															imageUrl: item.imageUrl ?? '',
 														})}
 													>
 														<svg aria-hidden="true" viewBox="0 0 24 24" fill="none">

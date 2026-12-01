@@ -13,6 +13,7 @@ interface MenuItemRow extends Record<string, unknown> {
   itemName: string | null;
   itemPrice: string | number | null;
   itemStatus: string | null;
+  imageUrl: string | null;
 }
 
 function parseId(value: unknown): number {
@@ -42,12 +43,33 @@ function parseMenuItemStatus(status: string, itemId: number): MenuItemStatus {
   }
 }
 
+function parseImageUrl(value: unknown, itemId: number): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') {
+    throw new Error(`Invalid imageUrl returned for menu item ${itemId}.`);
+  }
+
+  const imageUrl = value.trim();
+  if (!imageUrl) return null;
+
+  let url: URL;
+  try {
+    url = new URL(imageUrl);
+  } catch {
+    throw new Error(`Invalid imageUrl returned for menu item ${itemId}.`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`Invalid imageUrl returned for menu item ${itemId}.`);
+  }
+  return imageUrl;
+}
+
 export class MenuService {
   constructor(private readonly query: DatabaseQuery = pool.query.bind(pool)) {}
 
   public async getMenuForRestaurant(restaurantId: number): Promise<Menu> {
     const result = await this.query(
-      `SELECT mi."itemID", mi."itemName", mi."itemPrice", mi."itemStatus"
+      `SELECT mi."itemID", mi."itemName", mi."itemPrice", mi."itemStatus", mi."imageUrl"
        FROM public."Menu" m
        LEFT JOIN public."MenuItems" mi ON mi."menuID" = m."menuID"
        WHERE m."restoID" = $1
@@ -68,7 +90,8 @@ export class MenuService {
           itemId,
           row.itemName,
           parsePrice(row.itemPrice, itemId),
-          parseMenuItemStatus(row.itemStatus, itemId)
+          parseMenuItemStatus(row.itemStatus, itemId),
+          parseImageUrl(row.imageUrl, itemId)
         );
       });
 
@@ -94,7 +117,7 @@ export class MenuService {
        WHERE mi."menuID" = m."menuID"
          AND rs."accountID" = $1
          AND mi."itemID" = $2
-       RETURNING mi."itemID", mi."itemName", mi."itemPrice", mi."itemStatus";`,
+       RETURNING mi."itemID", mi."itemName", mi."itemPrice", mi."itemStatus", mi."imageUrl";`,
       [accountId, itemId, status]
     );
 
@@ -113,7 +136,8 @@ export class MenuService {
       updatedItemId,
       row.itemName,
       parsePrice(row.itemPrice, updatedItemId),
-      parseMenuItemStatus(row.itemStatus, updatedItemId)
+      parseMenuItemStatus(row.itemStatus, updatedItemId),
+      parseImageUrl(row.imageUrl, updatedItemId)
     );
   }
 
@@ -121,20 +145,22 @@ export class MenuService {
     accountId: string,
     itemId: number,
     itemName: string,
-    price: number
+    price: number,
+    imageUrl: string | null
   ): Promise<MenuItem | null> {
     const result = await this.query(
       `UPDATE public."MenuItems" mi
        SET "itemName" = $3,
-           "itemPrice" = $4
+           "itemPrice" = $4,
+           "imageUrl" = $5
        FROM public."Menu" m
        JOIN public."RestaurantStaff" rs
          ON rs."restaurantID" = m."restoID"
        WHERE mi."menuID" = m."menuID"
          AND rs."accountID" = $1
          AND mi."itemID" = $2
-       RETURNING mi."itemID", mi."itemName", mi."itemPrice", mi."itemStatus";`,
-      [accountId, itemId, itemName, price]
+       RETURNING mi."itemID", mi."itemName", mi."itemPrice", mi."itemStatus", mi."imageUrl";`,
+      [accountId, itemId, itemName, price, imageUrl]
     );
 
     const row = result.rows[0] as MenuItemRow | undefined;
@@ -152,7 +178,8 @@ export class MenuService {
       updatedItemId,
       row.itemName,
       parsePrice(row.itemPrice, updatedItemId),
-      parseMenuItemStatus(row.itemStatus, updatedItemId)
+      parseMenuItemStatus(row.itemStatus, updatedItemId),
+      parseImageUrl(row.imageUrl, updatedItemId)
     );
   }
 }

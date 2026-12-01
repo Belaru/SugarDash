@@ -26,8 +26,11 @@ function getRestaurantStaff(req: Request, res: Response): string | null {
 }
 
 // Temporary endpoint for manually testing R-ORD-01.
-router.get('/', async (_req, res) => {
+router.get('/', async (req, res) => {
   try {
+    if (req.query.refresh === 'true') {
+      restaurantsLoaded = null;
+    }
     restaurantsLoaded ??= restaurantService.loadRestaurants();
     await restaurantsLoaded;
     res.json(restaurantService.getRestaurants());
@@ -125,6 +128,7 @@ router.patch('/me/menu-items/:itemId', async (req, res) => {
 
   const itemName = req.body?.name;
   const price = req.body?.price;
+  const submittedImageUrl = req.body?.imageUrl;
   if (typeof itemName !== 'string' || !itemName.trim()) {
     res.status(400).json({ error: 'Menu item name must not be empty.' });
     return;
@@ -133,13 +137,37 @@ router.patch('/me/menu-items/:itemId', async (req, res) => {
     res.status(400).json({ error: 'Menu item price must be a finite number greater than zero.' });
     return;
   }
+  if (typeof submittedImageUrl !== 'string' && submittedImageUrl !== null) {
+    res.status(400).json({ error: 'Image URL must be a URL or empty.' });
+    return;
+  }
+
+  const imageUrl = typeof submittedImageUrl === 'string' ? submittedImageUrl.trim() : null;
+  if (imageUrl && imageUrl.length > 2048) {
+    res.status(400).json({ error: 'Image URL must be 2048 characters or fewer.' });
+    return;
+  }
+  if (imageUrl) {
+    let parsedImageUrl: URL;
+    try {
+      parsedImageUrl = new URL(imageUrl);
+    } catch {
+      res.status(400).json({ error: 'Image URL must be a valid HTTP or HTTPS URL.' });
+      return;
+    }
+    if (parsedImageUrl.protocol !== 'http:' && parsedImageUrl.protocol !== 'https:') {
+      res.status(400).json({ error: 'Image URL must be a valid HTTP or HTTPS URL.' });
+      return;
+    }
+  }
 
   try {
     const item = await restaurantService.updateMenuItemDetailsForStaff(
       accountId,
       itemId,
       itemName.trim(),
-      price
+      price,
+      imageUrl || null
     );
     if (!item) {
       res.status(404).json({ error: 'Menu item was not found for this restaurant.' });

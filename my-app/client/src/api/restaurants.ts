@@ -4,9 +4,19 @@ export interface RestaurantDetails {
   restaurantId: number;
   restaurantName: string;
   status: 'open' | 'paused' | 'closed';
+  latitude: number;
+  longitude: number;
+  activeCouriers?: RestaurantCourierLocation[];
   menuItems: StaffMenuItem[];
   averageRating: number | null;
   ratingCount: number;
+}
+
+export interface RestaurantCourierLocation {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface StaffMenuItem {
@@ -14,6 +24,7 @@ export interface StaffMenuItem {
   itemName: string;
   price: number;
   status: 'available' | 'sold_out';
+  imageUrl: string | null;
 }
 
 const RESTAURANTS_URL = '/api/restaurants';
@@ -82,7 +93,7 @@ export function updateMyMenuItemStatus(
 export function updateMyMenuItemDetails(
   token: string,
   itemId: number,
-  details: { name: string; price: number }
+  details: { name: string; price: number; imageUrl: string | null }
 ): Promise<StaffMenuItem> {
   return request<StaffMenuItem>(
     token,

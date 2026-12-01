@@ -23,9 +23,22 @@ export interface CurrentCourier {
   status: CourierStatus;
   currentOrderId: string | null;
   currentOrderStatus: CourierOrderStatus | null;
+  customerLocation: CourierCustomerLocation | null;
   currentOfferId: string | null;
   currentOfferStatus: CourierOrderStatus | null;
   currentOfferRestaurantName: string | null;
+  pickupRestaurant: CourierPickupRestaurant | null;
+}
+
+export interface CourierCustomerLocation {
+  latitude: number;
+  longitude: number;
+}
+
+export interface CourierPickupRestaurant {
+  restaurantName: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface CourierActionResult {

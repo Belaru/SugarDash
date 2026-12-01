@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { cancelOrder, getCustomerOrder, listCustomerOrders, placeOrder } from '../api/orders';
 import { getCustomerProfile, saveCustomerProfile, type CustomerProfile } from '../api/customerProfile';
+import { MapWidget } from '../components/MapWidget';
+import { getOpenRestaurantMarkers } from '../components/restaurantMapMarkers';
+import type { MapMarker } from '../components/mapTypes';
 import {
   listMyRatings,
   listRestaurantRatingSummaries,
@@ -18,6 +21,7 @@ interface MenuItem {
   itemName: string;
   price: number;
   status: 'available' | 'sold_out';
+  imageUrl: string | null;
 }
 
 interface Restaurant {
@@ -47,6 +51,23 @@ const historicalOrderStatuses = new Set<Order['orderStatus']>([
   'refunded',
 ]);
 
+async function fetchRestaurants(signal: AbortSignal): Promise<Restaurant[]> {
+  const response = await fetch('/api/restaurants?refresh=true', {
+    signal,
+    cache: 'no-store',
+  });
+  const body = await readJsonResponse(response, 'Restaurant API');
+  if (!response.ok) {
+    const message = typeof body === 'object' && body !== null
+      && 'error' in body && typeof body.error === 'string'
+      ? body.error
+      : `Restaurant API returned HTTP ${response.status}.`;
+    throw new Error(message);
+  }
+  if (!Array.isArray(body)) throw new Error('Restaurant API returned an invalid response.');
+  return body as Restaurant[];
+}
+
 export default function CustomerOrders({ token }: CustomerOrdersProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get('view');
@@ -62,6 +83,8 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   const [restaurantRatingSummaries, setRestaurantRatingSummaries] = useState<Record<number, RestaurantRatingSummary>>({});
   const [ratingsError, setRatingsError] = useState<string | null>(null);
   const [restaurantRatingsError, setRestaurantRatingsError] = useState<string | null>(null);
+  const [restaurantRefreshError, setRestaurantRefreshError] = useState<string | null>(null);
+  const [mapTileError, setMapTileError] = useState<string | null>(null);
   const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
   const [trackingOrderId, setTrackingOrderId] = useState('');
   const [trackingOrder, setTrackingOrder] = useState(false);
@@ -79,6 +102,9 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   const [loadedProfileToken, setLoadedProfileToken] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const handleMapTileError = useCallback(() => {
+    setMapTileError('Map tiles could not be loaded. Check your connection.');
+  }, []);
   const profileLoading = loadedProfileToken !== token;
   const profileComplete = Boolean(
     customerProfile.deliveryAddress.trim()
@@ -89,6 +115,24 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     && savedCustomerProfile?.deliveryAddress === customerProfile.deliveryAddress.trim()
     && savedCustomerProfile.city === customerProfile.city.trim()
     && savedCustomerProfile.country === customerProfile.country.trim();
+
+  const updateRestaurants = useCallback((data: Restaurant[]) => {
+    setRestaurants(data);
+    setSelectedRestaurantId((current) => (
+      current !== null && data.some((restaurant) => restaurant.restaurantId === current)
+        ? current
+        : data[0]?.restaurantId ?? null
+    ));
+    setRestaurantRatingSummaries(Object.fromEntries(
+      data.filter((restaurant) => restaurant.averageRating !== null && restaurant.ratingCount > 0)
+        .map((restaurant) => [restaurant.restaurantId, {
+          restaurantId: restaurant.restaurantId,
+          averageRating: restaurant.averageRating as number,
+          ratingCount: restaurant.ratingCount,
+        }])
+    ));
+    setRestaurantRatingsError(null);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -116,49 +160,65 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   }, [token]);
 
   useEffect(() => {
+    let active = true;
     const controller = new AbortController();
-
-    async function loadRestaurants() {
-      try {
-        const response = await fetch('/api/restaurants', {
-          signal: controller.signal,
-        });
-
-        const body = await readJsonResponse(response, 'Restaurant API');
-        if (!response.ok) {
-          const message = typeof body === 'object' && body !== null
-            && 'error' in body && typeof body.error === 'string'
-            ? body.error
-            : `Restaurant API returned HTTP ${response.status}.`;
-          throw new Error(message);
-        }
-        if (!Array.isArray(body)) throw new Error('Restaurant API returned an invalid response.');
-        const data = body as Restaurant[];
-        setRestaurants(data);
-        setSelectedRestaurantId(data[0]?.restaurantId ?? null);
-        setRestaurantRatingSummaries(Object.fromEntries(
-          data.filter((restaurant) => restaurant.averageRating !== null && restaurant.ratingCount > 0)
-            .map((restaurant) => [restaurant.restaurantId, {
-              restaurantId: restaurant.restaurantId,
-              averageRating: restaurant.averageRating as number,
-              ratingCount: restaurant.ratingCount,
-            }])
-        ));
-        setRestaurantRatingsError(null);
-      } catch (requestError) {
-        if (!controller.signal.aborted) {
+    void fetchRestaurants(controller.signal)
+      .then((data) => {
+        if (active) updateRestaurants(data);
+      })
+      .catch((requestError: unknown) => {
+        if (active && !controller.signal.aborted) {
           setError(requestError instanceof Error ? requestError.message : 'Failed to load restaurant data.');
         }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [updateRestaurants]);
 
-    void loadRestaurants();
-    return () => controller.abort();
-  }, []);
+  useEffect(() => {
+    if (view !== 'order') return;
+
+    let active = true;
+    let inFlight = false;
+    let requestController: AbortController | null = null;
+
+    const refreshRestaurants = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      const controller = new AbortController();
+      requestController = controller;
+
+      try {
+        const data = await fetchRestaurants(controller.signal);
+        if (active) {
+          updateRestaurants(data);
+          setRestaurantRefreshError(null);
+        }
+      } catch (requestError: unknown) {
+        if (active && !controller.signal.aborted) {
+          setRestaurantRefreshError(
+            requestError instanceof Error ? requestError.message : 'Could not refresh restaurant locations.'
+          );
+        }
+      } finally {
+        inFlight = false;
+        if (requestController === controller) requestController = null;
+      }
+    };
+
+    void refreshRestaurants();
+    const intervalId = window.setInterval(() => void refreshRestaurants(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      requestController?.abort();
+    };
+  }, [updateRestaurants, view]);
 
   useEffect(() => {
     let active = true;
@@ -219,6 +279,10 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
 
   const selectedRestaurant = restaurants.find(
     (restaurant) => restaurant.restaurantId === selectedRestaurantId
+  );
+  const openRestaurantMarkers = useMemo<MapMarker[]>(
+    () => getOpenRestaurantMarkers(restaurants),
+    [restaurants]
   );
   const currentOrders = orders.filter((order) => !historicalOrderStatuses.has(order.orderStatus));
   const historicalOrders = orders.filter((order) => historicalOrderStatuses.has(order.orderStatus));
@@ -495,6 +559,27 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                 )}
               </div>
             </form>
+            <section className="customer-restaurant-map-section" aria-labelledby="customer-restaurant-map-heading">
+              <h3 id="customer-restaurant-map-heading">Open restaurants</h3>
+              <p className="muted">Restaurant availability refreshes every 30 seconds while placing an order.</p>
+              {restaurantRefreshError && (
+                <p className="alert alert-error" role="alert">
+                  Could not refresh restaurant locations. Showing the last loaded data. {restaurantRefreshError}
+                </p>
+              )}
+              {mapTileError && <p className="alert alert-error" role="alert">{mapTileError}</p>}
+              {openRestaurantMarkers.length === 0 && (
+                <p className="muted" role="status">There are currently no open restaurants to show.</p>
+              )}
+              <div className="customer-map-shell">
+                <MapWidget
+                  markers={openRestaurantMarkers}
+                  ariaLabel="Map of open restaurants"
+                  className="customer-restaurant-map"
+                  onTileError={handleMapTileError}
+                />
+              </div>
+            </section>
             {restaurants.length === 0 ? (
               <p className="muted">Ordering is unavailable because no restaurants were loaded.</p>
             ) : (
@@ -523,59 +608,61 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                   selectedRestaurant.menu.items.length === 0 ? (
                     <p className="muted">No menu items.</p>
                   ) : (
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th scope="col">Order</th>
-                            <th scope="col">Item</th>
-                            <th scope="col">Price</th>
-                            <th scope="col" className="col-status">Status</th>
-                            <th scope="col">Quantity</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selectedRestaurant.menu.items.map((item) => (
-                            <tr key={item.itemId} className={item.status === 'sold_out' ? 'row-soldout' : ''}>
-                              <td>
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Select ${item.itemName}`}
-                                  checked={selectedItems[item.itemId] ?? false}
-                                  onChange={(event) => {
-                                    setSelectedItems((current) => ({
-                                      ...current,
-                                      [item.itemId]: event.target.checked,
-                                    }));
-                                  }}
-                                />
-                              </td>
-                              <td>{item.itemName}</td>
-                              <td>${item.price.toFixed(2)}</td>
-                              <td className="col-status">
-                                <span className={`badge badge-${item.status}`}>
-                                  {item.status.replace('_', ' ')}
-                                </span>
-                              </td>
-                              <td>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  className="qty-input"
-                                  aria-label={`Quantity of ${item.itemName}`}
-                                  value={quantities[item.itemId] ?? '1'}
-                                  onChange={(event) => {
-                                    setQuantities((current) => ({
-                                      ...current,
-                                      [item.itemId]: event.target.value,
-                                    }));
-                                  }}
-                                />
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="customer-menu-carousel" role="list" aria-label={`${selectedRestaurant.restaurantName} menu items`}>
+                      {selectedRestaurant.menu.items.map((item) => (
+                        <article
+                          key={item.itemId}
+                          role="listitem"
+                          className={`customer-menu-card${selectedItems[item.itemId] ? ' selected' : ''}`}
+                        >
+                          <div className="customer-menu-card-image">
+                            {item.imageUrl ? (
+                              <img src={item.imageUrl} alt={item.itemName} loading="lazy" />
+                            ) : (
+                              <span className="muted">No image yet</span>
+                            )}
+                          </div>
+                          <div className="customer-menu-card-content">
+                            <label className="customer-menu-select">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${item.itemName}`}
+                                checked={selectedItems[item.itemId] ?? false}
+                                onChange={(event) => {
+                                  setSelectedItems((current) => ({
+                                    ...current,
+                                    [item.itemId]: event.target.checked,
+                                  }));
+                                }}
+                              />
+                              <span>Select item</span>
+                            </label>
+                            <div className="customer-menu-card-heading">
+                              <h3>{item.itemName}</h3>
+                              <strong>${item.price.toFixed(2)}</strong>
+                            </div>
+                            <span className={`badge badge-${item.status}`}>
+                              {item.status.replace('_', ' ')}
+                            </span>
+                            <label className="customer-menu-quantity">
+                              Quantity
+                              <input
+                                type="number"
+                                min="1"
+                                className="qty-input"
+                                aria-label={`Quantity of ${item.itemName}`}
+                                value={quantities[item.itemId] ?? '1'}
+                                onChange={(event) => {
+                                  setQuantities((current) => ({
+                                    ...current,
+                                    [item.itemId]: event.target.value,
+                                  }));
+                                }}
+                              />
+                            </label>
+                          </div>
+                        </article>
+                      ))}
                     </div>
                   )
                 )}

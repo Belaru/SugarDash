@@ -65,9 +65,11 @@ router.get('/me', async (_req, res) => {
       status: courier.status,
       currentOrderId: courier.currentOrderId,
       currentOrderStatus: courier.currentOrderStatus,
+      customerLocation: courier.customerLocation,
       currentOfferId: courier.currentOfferId,
       currentOfferStatus: courier.currentOfferStatus,
-      currentOfferRestaurantName: courier.currentOfferRestaurantName
+      currentOfferRestaurantName: courier.currentOfferRestaurantName,
+      pickupRestaurant: courier.pickupRestaurant,
     });
   } catch (error) {
     sendError(res, error);

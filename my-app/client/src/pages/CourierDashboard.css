@@ -209,6 +209,19 @@
   line-height: 1.35;
 }
 
+.courier-pickup-map-section {
+  margin-top: 16px;
+}
+
+.courier-pickup-map-shell {
+  height: min(45vh, 420px);
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid #dce2ec;
+  border-radius: 14px;
+  background: #e8edf0;
+}
+
 @media (max-width: 680px) {
   .courier-dashboard-header {
     align-items: start;

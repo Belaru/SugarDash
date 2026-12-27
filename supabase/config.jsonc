@@ -15,7 +15,8 @@
       "enabled": true
     },
     "seed": {
-      "enabled": false
+      "enabled": true,
+      "sql_paths": ["./db_seed/catalog.sql"]
     }
   },
   "realtime": {

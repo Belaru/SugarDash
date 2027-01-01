@@ -101,6 +101,14 @@ router.put('/customer-address', async (req: Request, res: Response) => {
     return;
   }
 
+  const { latitude = null, longitude = null } = req.body ?? {};
+  if (!(latitude === null && longitude === null) && !(
+    Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+    Number.isFinite(longitude) && Math.abs(longitude) <= 180
+  )) {
+    res.status(400).json({ error: "Invalid delivery pin." });
+    return;
+  }
   const { deliveryAddress, city, country }: {
     deliveryAddress?: unknown;
     city?: unknown;
@@ -113,6 +121,7 @@ router.put('/customer-address', async (req: Request, res: Response) => {
 
   try {
     const updated = await registrationService.updateCustomerProfile(account.accountID, {
+      latitude, longitude,
       deliveryAddress,
       city,
       country,
@@ -122,6 +131,7 @@ router.put('/customer-address', async (req: Request, res: Response) => {
       return;
     }
     res.json({
+      latitude, longitude,
       deliveryAddress: deliveryAddress.trim(),
       city: city.trim(),
       country: country.trim(),

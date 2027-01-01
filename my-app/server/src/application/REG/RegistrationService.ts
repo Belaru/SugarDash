@@ -173,13 +173,17 @@ export class RegistrationService {
     deliveryAddress: string;
     city: string;
     country: string;
+    latitude: number | null;
+    longitude: number | null;
   } | null> {
     const result = await pool.query<{
       deliveryAddress: string | null;
       city: string | null;
       country: string | null;
+      latitude: number | null;
+      longitude: number | null;
     }>(
-      'SELECT "deliveryAddress", city, country FROM public."Customer" WHERE "accountID" = $1 LIMIT 1;',
+      'SELECT "deliveryAddress", city, country, latitude, longitude FROM public."Customer" WHERE "accountID" = $1 LIMIT 1;',
       [accountID]
     );
     const row = result.rows[0];
@@ -190,6 +194,8 @@ export class RegistrationService {
     const city = row.city ?? '';
     const country = row.country ?? '';
     return {
+      latitude: row.latitude,
+      longitude: row.longitude,
       deliveryAddress: hasDeliveryAddress(address) ? address.trim() : '',
       city: hasDeliveryCity(city) ? city.trim() : '',
       country: hasDeliveryCountry(country) ? country.trim() : '',
@@ -198,7 +204,7 @@ export class RegistrationService {
 
   public async updateCustomerProfile(
     accountID: number,
-    profile: { deliveryAddress: string; city: string; country: string }
+    profile: { deliveryAddress: string; city: string; country: string; latitude?: number | null; longitude?: number | null }
   ): Promise<boolean> {
     const address = profile.deliveryAddress.trim();
     const city = profile.city.trim();
@@ -207,8 +213,8 @@ export class RegistrationService {
       throw new Error('Delivery address, city, and country are required.');
     }
     const result = await pool.query(
-      'UPDATE public."Customer" SET "deliveryAddress" = $2, city = $3, country = $4 WHERE "accountID" = $1;',
-      [accountID, address, city, country]
+      'UPDATE public."Customer" SET "deliveryAddress" = $2, city = $3, country = $4, latitude = $5, longitude = $6 WHERE "accountID" = $1;',
+      [accountID, address, city, country, profile.latitude, profile.longitude]
     );
     return result.rowCount === 1;
   }

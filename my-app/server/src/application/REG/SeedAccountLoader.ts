@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
-import type { InitialCityConfiguration } from '../ORD/InitialCityConfiguration.js';
+import { loadInitialCityConfiguration, type InitialCityConfiguration } from '../ORD/InitialCityConfiguration.js';
 
 const seedUsers = [
   { name: 'seed_customer', pass: 'pass123', email: 'cust@montreal.com', role: 'customer' },
@@ -20,6 +20,7 @@ export class SeedAccountLoader {
     try {
       await client.query('BEGIN');
       await this.loadMissingAccounts(client);
+      await this.fillMissingDeliveryPin(client);
       await client.query('COMMIT');
       console.log('[SeedAccountLoader] Seed accounts verified in database.');
     } catch (error) {
@@ -35,6 +36,25 @@ export class SeedAccountLoader {
     } finally {
       client.release();
     }
+  }
+
+  // Run after account creation so fresh and previously seeded databases use the same pin.
+  public static async fillMissingDeliveryPin(client: PoolClient): Promise<void> {
+    const { customers } = await loadInitialCityConfiguration();
+    const pin = customers[0]?.deliveryAddress;
+    if (customers.length !== 1 || !pin || !Number.isFinite(pin.latitude)
+      || !Number.isFinite(pin.longitude) || Math.abs(pin.latitude) > 90 || Math.abs(pin.longitude) > 180) {
+      throw new Error('Expected one seeded customer with a valid delivery pin.');
+    }
+
+    await client.query(
+      `UPDATE public."Customer" c SET latitude = $1, longitude = $2
+       FROM public."Account" a
+       WHERE a."accountID" = c."accountID" AND a."accountName" = 'seed_customer'
+         AND c."deliveryAddress" = $3 AND c.city = $4 AND c.country = $5
+         AND c.latitude IS NULL AND c.longitude IS NULL`,
+      [pin.latitude, pin.longitude, seedCustomerAddress, seedCustomerCity, seedCustomerCountry]
+    );
   }
 
   public static async restore(

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { DeliveryMap } from '../components/DeliveryMap';
 import { MapWidget } from '../components/MapWidget';
 import { getCourierMapMarkers } from '../components/courierMapMarkers';
 import {
@@ -199,7 +200,7 @@ export default function CourierDashboard({ token }: CourierDashboardProps) {
   }, [token]);
 
   useEffect(() => {
-    if (courier?.status !== 'idle' || updating) return;
+    if (!courier?.status || courier.status === 'offline' || updating) return;
 
     let active = true;
     let timeoutId: number;
@@ -451,12 +452,10 @@ export default function CourierDashboard({ token }: CourierDashboardProps) {
                 : 'A pickup location will appear when a delivery offer or active order is assigned.'}</p>
             </div>
             {mapTileError && <p className="alert alert-error" role="alert">{mapTileError}</p>}
-            {courier.currentOrderStatus === 'picked_up' && !courier.customerLocation && (
-              <p className="alert alert-error" role="alert">
-                Customer coordinates are not available for this order.
-              </p>
-            )}
-            {deliveryMapMarkers.length > 0 ? (
+            {courier.currentOrderId ? (
+              <DeliveryMap key={courier.currentOrderId + ':' + courier.currentOrderStatus}
+                token={token} orderId={Number(courier.currentOrderId)} />
+            ) : deliveryMapMarkers.length > 0 ? (
               <div className="courier-pickup-map-shell">
                 <MapWidget
                   markers={deliveryMapMarkers}

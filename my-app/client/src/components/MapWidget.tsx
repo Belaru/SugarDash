@@ -4,10 +4,15 @@ import 'leaflet/dist/leaflet.css';
 import './MapWidget.css';
 import type { MapMarker } from './mapTypes';
 
+import type { Tracking } from '../api/orders';
+import { courierPosition } from './tripMotion';
+
 interface MapWidgetProps {
   markers: readonly MapMarker[];
   ariaLabel: string;
   className?: string;
+  motion?: { trip: NonNullable<Tracking['trip']>; receivedAt: number; delivering: boolean };
+  onPin?: (latitude: number, longitude: number) => void;
   onTileError?: () => void;
 }
 
@@ -25,7 +30,7 @@ function statusClass(status: string): string {
   return status.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
 
-export function MapWidget({ markers, ariaLabel, className, onTileError }: MapWidgetProps) {
+export function MapWidget({ markers, ariaLabel, className, onTileError, motion, onPin }: MapWidgetProps) {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
@@ -41,11 +46,14 @@ export function MapWidget({ markers, ariaLabel, className, onTileError }: MapWid
     });
     tileLayer.on('tileerror', () => onTileError?.());
     tileLayer.addTo(map);
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(mapElement.current);
     mapRef.current = map;
     markerLayerRef.current = L.layerGroup().addTo(map);
     fittedLocationKeyRef.current = null;
 
     return () => {
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
       markerLayerRef.current = null;
@@ -97,6 +105,7 @@ export function MapWidget({ markers, ariaLabel, className, onTileError }: MapWid
         .addTo(markerLayer);
     });
 
+    if (motion) locations.push([motion.trip.origin.latitude, motion.trip.origin.longitude]);
     const locationKey = JSON.stringify(locations);
     if (locationKey === fittedLocationKeyRef.current) return;
     fittedLocationKeyRef.current = locationKey;
@@ -108,7 +117,49 @@ export function MapWidget({ markers, ariaLabel, className, onTileError }: MapWid
     } else {
       map.setView([45.5017, -73.5673], 12);
     }
-  }, [markers]);
+  }, [markers, motion, onTileError]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !onPin) return;
+    const pin = ({ latlng }: L.LeafletMouseEvent) => onPin(latlng.lat, latlng.lng);
+    map.on('click', pin);
+    return () => { map.off('click', pin); };
+  }, [onPin, onTileError]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !motion) return;
+    const { trip, receivedAt, delivering } = motion;
+    const { origin, destination, elapsedMs } = trip;
+    const start: L.LatLngTuple = [origin.latitude, origin.longitude];
+    const end: L.LatLngTuple = destination ? [destination.latitude, destination.longitude] : start;
+    const layer = L.layerGroup().addTo(map);
+    L.polyline([start, end], { color: 'white', weight: 8 }).addTo(layer);
+    L.polyline([start, end], { color: '#7656a8', weight: 4, dashArray: '6 8' }).addTo(layer);
+    const traveled = L.polyline([], { color: '#7656a8', weight: 4 }).addTo(layer);
+    const icon = L.divIcon({
+      className: 'trip-courier',
+      iconSize: [36, 36],
+      iconAnchor: [18, 44],
+      html: '',
+    });
+    const marker = L.marker(start, { icon, title: 'Courier (simulated)', zIndexOffset: 2000 })
+      .bindTooltip('Courier (simulated)').addTo(layer);
+    let timer = 0;
+    function move() {
+      const point = courierPosition(origin, destination ?? origin, elapsedMs + performance.now() - receivedAt, delivering);
+      const current: L.LatLngTuple = [point.latitude, point.longitude];
+      marker.setLatLng(current);
+      traveled.setLatLngs([start, current]);
+      if (destination && point.progress < 1) timer = window.setTimeout(move, 100);
+    }
+    move();
+    return () => {
+      window.clearTimeout(timer);
+      layer.remove();
+    };
+  }, [motion, onTileError]);
 
   return (
     <div

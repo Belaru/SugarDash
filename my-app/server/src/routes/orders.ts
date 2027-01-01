@@ -16,6 +16,8 @@ import { OrderService, OrderServiceError } from "../services/orderService.js";
 import { PostgresOrderStore } from "../infrastructure/order/PostgresOrderStore.js";
 import { DispatchQueueService } from '../application/DLV/DispatchQueueService.js';
 
+import { parseCoordinates } from '../application/DLV/Coordinates.js';
+
 const router = Router();
 const authentication = new AuthenticationService(new RegistrationService());
 const store = new PostgresOrderStore(pool);
@@ -208,6 +210,56 @@ router.post("/restaurant/:orderId/cancel", async (request, response) => {
     response.json(serializeOrder(order, await createFareCalculator()));
   } catch (error) {
     sendError(response, error);
+  }
+});
+
+router.get("/:orderId/tracking", async (request, response) => {
+  response.set("Cache-Control", "no-store");
+  const token = request.headers.authorization?.replace(/^Bearer\s+/i, "").trim();
+  const account = token ? authentication.getCurrentUser(token) : null;
+  if (!account) return response.status(401).json({ error: "Sign in to track an order." });
+  if (account.role !== Role.CUSTOMER && account.role !== Role.COURIER) {
+    return response.status(403).json({ error: "Tracking is unavailable for this account." });
+  }
+  const id = Number(request.params.orderId);
+  if (!isPositiveInteger(id)) return response.status(400).json({ error: "Invalid order." });
+
+  try {
+    const { rows: [row] } = await pool.query(
+      `SELECT CASE o."orderStatus" WHEN 'received' THEN 'placed' WHEN 'rejected' THEN 'cancelled'
+                ELSE o."orderStatus" END AS "orderStatus", r."restaurantName", r."restaurantPosition",
+              c."courierPosition", d.latitude, d.longitude,
+              EXTRACT(EPOCH FROM (now() - CASE WHEN o."orderStatus" = 'picked_up'
+                THEN COALESCE(rd.pickup_time, o.updated_at) ELSE a.assigned_at END)) * 1000 AS elapsed
+       FROM public.orders o
+       JOIN public."Restaurant" r ON r."restaurantID" = o."restaurantID"
+       LEFT JOIN public.courier_assignments a ON a.order_id = o.order_id
+         AND a.unassigned_at IS NULL AND o."orderStatus" IN ('accepted','preparing','ready','picked_up')
+       LEFT JOIN public."Courier" c ON c."accountID" = a.courier_id
+       LEFT JOIN public.ready_order_details rd ON rd.order_id = o.order_id
+       LEFT JOIN public."Customer" d ON d."accountID" = o."customerID" AND o."orderStatus" = 'picked_up'
+       WHERE o.order_id = $1 AND (($2 = 'customer' AND o."customerID" = $3)
+                              OR ($2 = 'courier' AND a.courier_id = $3))`,
+      [id, account.role, account.accountID],
+    );
+    if (!row) return response.status(404).json({ error: "Order tracking unavailable." });
+    if (!row.courierPosition) return response.json({ status: row.orderStatus, trip: null });
+    const delivering = row.orderStatus === 'picked_up';
+    const restaurant = parseCoordinates(row.restaurantPosition);
+    const destination = Number.isFinite(row.latitude) && Number.isFinite(row.longitude)
+      && Math.abs(row.latitude) <= 90 && Math.abs(row.longitude) <= 180
+      ? { latitude: row.latitude, longitude: row.longitude } : null;
+    return response.json({
+      status: row.orderStatus,
+      trip: {
+        restaurant: { ...restaurant, restaurantName: row.restaurantName },
+        origin: delivering ? restaurant : parseCoordinates(row.courierPosition),
+        destination: delivering ? destination : restaurant,
+        elapsedMs: Math.max(0, Number(row.elapsed)),
+      },
+    });
+  } catch {
+    return response.status(500).json({ error: "Could not load delivery tracking." });
   }
 });
 

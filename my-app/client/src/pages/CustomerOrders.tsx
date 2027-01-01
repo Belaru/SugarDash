@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { cancelOrder, getCustomerOrder, listCustomerOrders, placeOrder } from '../api/orders';
 import { getCustomerProfile, saveCustomerProfile, type CustomerProfile } from '../api/customerProfile';
+import { DeliveryMap } from '../components/DeliveryMap';
 import { MapWidget } from '../components/MapWidget';
 import { getOpenRestaurantMarkers } from '../components/restaurantMapMarkers';
 import type { MapMarker } from '../components/mapTypes';
@@ -105,6 +106,13 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   const handleMapTileError = useCallback(() => {
     setMapTileError('Map tiles could not be loaded. Check your connection.');
   }, []);
+  const [placingPin, setPlacingPin] = useState(false);
+  const trackStatus = useCallback((id: number, orderStatus: Order['orderStatus']) => {
+    setTrackedOrder(order => order?.orderId === id && order.orderStatus !== orderStatus
+      ? { ...order, orderStatus } : order);
+    setOrders(current => current.map(order => order.orderId === id && order.orderStatus !== orderStatus
+      ? { ...order, orderStatus } : order));
+  }, []);
   const profileLoading = loadedProfileToken !== token;
   const profileComplete = Boolean(
     customerProfile.deliveryAddress.trim()
@@ -113,6 +121,8 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   );
   const profileIsSaved = profileComplete
     && savedCustomerProfile?.deliveryAddress === customerProfile.deliveryAddress.trim()
+    && savedCustomerProfile.latitude === customerProfile.latitude
+    && savedCustomerProfile.longitude === customerProfile.longitude
     && savedCustomerProfile.city === customerProfile.city.trim()
     && savedCustomerProfile.country === customerProfile.country.trim();
 
@@ -284,6 +294,11 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     () => getOpenRestaurantMarkers(restaurants),
     [restaurants]
   );
+  const { latitude, longitude } = customerProfile;
+  const hasPin = latitude != null && longitude != null;
+  const mapMarkers: MapMarker[] = hasPin ? [...openRestaurantMarkers, {
+    id: 'dropoff', latitude, longitude, name: 'Delivery pin', status: 'drop-off', kind: 'customer', symbol: 'D',
+  }] : openRestaurantMarkers;
   const currentOrders = orders.filter((order) => !historicalOrderStatuses.has(order.orderStatus));
   const historicalOrders = orders.filter((order) => historicalOrderStatuses.has(order.orderStatus));
   const restaurantCannotAcceptOrders = selectedRestaurant?.status === 'paused'
@@ -353,6 +368,8 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     event.preventDefault();
     if (profileIsSaved) return;
     const profile = {
+      latitude: customerProfile.latitude,
+      longitude: customerProfile.longitude,
       deliveryAddress: customerProfile.deliveryAddress.trim(),
       city: customerProfile.city.trim(),
       country: customerProfile.country.trim(),
@@ -395,6 +412,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     try {
       const order = await getCustomerOrder(token, orderId);
       setTrackedOrder(order);
+      document.getElementById("track-order-heading")?.scrollIntoView({ block: "start" });
       setTrackingOrderId(String(order.orderId));
     } catch (requestError) {
       setTrackedOrder(null);
@@ -511,6 +529,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                     onChange={(event) => setCustomerProfile((profile) => ({
                       ...profile,
                       deliveryAddress: event.target.value,
+                      latitude: null, longitude: null,
                     }))}
                     disabled={profileLoading || savingProfile}
                     required
@@ -525,6 +544,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                     onChange={(event) => setCustomerProfile((profile) => ({
                       ...profile,
                       city: event.target.value,
+                      latitude: null, longitude: null,
                     }))}
                     disabled={profileLoading || savingProfile}
                     required
@@ -539,6 +559,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                     onChange={(event) => setCustomerProfile((profile) => ({
                       ...profile,
                       country: event.target.value,
+                      latitude: null, longitude: null,
                     }))}
                     disabled={profileLoading || savingProfile}
                     required
@@ -547,7 +568,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
               </div>
               <div className="customer-profile-save-slot">
                 {profileIsSaved ? (
-                  <p className="customer-profile-saved" role="status">✓ Delivery details saved</p>
+                  <p className="customer-profile-saved" role="status">✓ {hasPin ? 'Delivery address and pin saved' : 'Address saved. Set a delivery pin below for tracking.'}</p>
                 ) : (
                   <button
                     type="submit"
@@ -571,9 +592,22 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
               {openRestaurantMarkers.length === 0 && (
                 <p className="muted" role="status">There are currently no open restaurants to show.</p>
               )}
+              <button type="button" className="btn btn-secondary" disabled={savingProfile || profileLoading}
+                onClick={() => setPlacingPin(!placingPin)}>
+                {placingPin ? 'Cancel pin placement' : hasPin ? 'Move delivery pin' : 'Set delivery pin'}
+              </button>
+              <p className="muted" role="status">
+                {placingPin ? 'Tap your delivery location on the map, then save delivery details above.'
+                  : hasPin ? 'D marks your drop-off. Save any changes above.'
+                  : 'Add a delivery pin to see the courier move toward your address after pickup.'}
+              </p>
               <div className="customer-map-shell">
                 <MapWidget
-                  markers={openRestaurantMarkers}
+                  markers={mapMarkers}
+                  onPin={placingPin && !savingProfile && !profileLoading ? (latitude, longitude) => {
+                    setCustomerProfile(current => ({ ...current, latitude, longitude }));
+                    setPlacingPin(false);
+                  } : undefined}
                   ariaLabel="Map of open restaurants"
                   className="customer-restaurant-map"
                   onTileError={handleMapTileError}
@@ -737,6 +771,10 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                     ?? `Restaurant #${trackedOrder.restaurantId}`}
                   {' · '}Placed {new Date(trackedOrder.createdAt).toLocaleString()}
                 </p>
+                {!historicalOrderStatuses.has(trackedOrder.orderStatus) && (
+                  <DeliveryMap key={trackedOrder.orderId} orderId={trackedOrder.orderId}
+                    token={token} onStatus={trackStatus} />
+                )}
                 {trackedOrder.items.map((item) => (
                   <div key={item.itemId}>{item.quantity} x {item.itemName}</div>
                 ))}

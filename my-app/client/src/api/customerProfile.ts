@@ -6,6 +6,8 @@ export interface CustomerProfile {
   deliveryAddress: string;
   city: string;
   country: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 interface CustomerProfileResponse extends CustomerProfile {
@@ -40,6 +42,8 @@ export async function getCustomerProfile(token: string): Promise<CustomerProfile
     deliveryAddress: result.deliveryAddress,
     city: result.city,
     country: result.country,
+    latitude: result.latitude,
+    longitude: result.longitude,
   };
 }
 
@@ -52,5 +56,7 @@ export async function saveCustomerProfile(token: string, profile: CustomerProfil
     deliveryAddress: result.deliveryAddress,
     city: result.city,
     country: result.country,
+    latitude: result.latitude,
+    longitude: result.longitude,
   };
 }

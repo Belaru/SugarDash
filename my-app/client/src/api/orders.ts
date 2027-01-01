@@ -23,6 +23,22 @@ async function request<T>(token: string, path: string, init?: RequestInit): Prom
   return body as T;
 }
 
+type Point = { latitude: number; longitude: number };
+
+export interface Tracking {
+  status: Order['orderStatus'];
+  trip: {
+    restaurant: Point & { restaurantName: string };
+    origin: Point;
+    destination: Point | null;
+    elapsedMs: number;
+  } | null;
+}
+
+export function getTracking(token: string, orderId: number, signal: AbortSignal) {
+  return request<Tracking>(token, `/${orderId}/tracking`, { signal });
+}
+
 export function listCustomerOrders(token: string): Promise<Order[]> {
   return request<Order[]>(token, "");
 }

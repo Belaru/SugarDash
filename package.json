@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "db:preview": "npx --yes supabase@3.4.0 db push --remote --skip-vault --include-seed --dry-run",
+    "db:seed": "npx --yes supabase@3.4.0 db push --remote --skip-vault --include-seed"
+  },
   "dependencies": {
     "cors": "^2.8.6",
     "leaflet": "^1.9.4",

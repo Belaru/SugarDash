@@ -25,6 +25,30 @@ Ports used: **3000** (API server), **5173** (Vite dev server), **8080** (web cli
  
 The client calls the API at `http://localhost:3000`, so the server must run on port 3000 on the same machine as the browser.
 
+### Set up a new hosted Supabase database
+
+Run these commands from the repository root. A GitHub integration can deploy
+migrations independently. The CLI also needs a login and a local project link.
+Skip the first two commands if this checkout is already linked and authenticated.
+Select the new SugarDash project when prompted.
+
+```sh
+npx --yes supabase@3.4.0 login
+npx --yes supabase@3.4.0 link
+npm run db:preview
+```
+
+Review the target and pending migrations before running `npm run db:seed`.
+This applies pending migrations and includes `supabase/db_seed/catalog.sql`.
+If the project already has tables but the preview lists the initial migration,
+check its migration history before proceeding. Enter credentials only at the
+CLI prompt. These scripts do not read the root `DB_PASSWORD` directly.
+
+The seed adds missing preparation and dispatch queues. If there are no restaurants,
+it also inserts 3 restaurants, 3 menus and 10 items from the December backup.
+It skips existing catalogs and excludes accounts and order history. The server
+separately syncs its city configuration and loads demo accounts on startup.
+
 ## 2. Project Architecture & Directory Structure
 The repository is structured to enforce a strict multi-layer separation between the client and server:
 ```

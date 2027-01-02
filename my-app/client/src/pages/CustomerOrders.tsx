@@ -299,7 +299,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   const { latitude, longitude } = customerProfile;
   const hasPin = latitude != null && longitude != null;
   const mapMarkers: MapMarker[] = hasPin ? [...openRestaurantMarkers, {
-    id: 'dropoff', latitude, longitude, name: 'Delivery pin', status: 'drop-off', kind: 'customer', symbol: 'D',
+    id: 'dropoff', latitude, longitude, name: 'Delivery pin', status: 'drop-off', kind: 'customer',
   }] : openRestaurantMarkers;
   const currentOrders = orders.filter((order) => !historicalOrderStatuses.has(order.orderStatus));
   const historicalOrders = orders.filter((order) => historicalOrderStatuses.has(order.orderStatus));
@@ -601,7 +601,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
               </button>
               <p className="muted" role="status">
                 {placingPin ? 'Tap your delivery location on the map, then save delivery details above.'
-                  : hasPin ? 'D marks your drop-off. Save any changes above.'
+                  : hasPin ? 'The blue pin marks your drop-off. Save any changes above.'
                   : 'Add a delivery pin to see the courier move toward your address after pickup.'}
               </p>
               <div className="customer-map-shell">

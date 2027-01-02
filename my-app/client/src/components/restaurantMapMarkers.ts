@@ -16,6 +16,5 @@ export function getOpenRestaurantMarkers(restaurants: readonly RestaurantMapLoca
       name: restaurant.restaurantName,
       status: restaurant.status,
       kind: 'restaurant',
-      symbol: 'R',
     }));
 }

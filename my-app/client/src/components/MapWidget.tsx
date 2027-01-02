@@ -88,13 +88,14 @@ export function MapWidget({ markers, ariaLabel, className, onTileError, motion, 
       const status = escapeHtml(marker.status.replace(/_/g, ' '));
       const icon = L.divIcon({
         className: 'location-marker-icon',
-        html: `<span class="location-marker ${marker.kind}-marker${marker.queueLevel ? ` queue-${marker.queueLevel}` : ''}" title="${name}"><span class="marker-letter">${escapeHtml(marker.symbol)}</span><i class="status-dot status-${statusClass(marker.status)}"></i></span>`,
+        html: `<span class="location-marker ${marker.kind}-marker${marker.queueLevel ? ` queue-${marker.queueLevel}` : ''}" title="${name}"><i class="status-dot status-${statusClass(marker.status)}"></i></span>`,
         iconSize: [36, 36],
         iconAnchor: [18, 18],
       });
 
       L.marker(point, {
         icon,
+        title: `${marker.kind}: ${marker.name}`,
         zIndexOffset: marker.kind === 'restaurant' ? 1000 : marker.kind === 'customer' ? 500 : 0,
       })
         .bindTooltip(`<strong>${name}</strong><br>${status}${queueDetail}`, {

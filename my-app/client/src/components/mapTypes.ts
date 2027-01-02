@@ -5,7 +5,6 @@ export interface MapMarker {
   name: string;
   status: string;
   kind: 'restaurant' | 'courier' | 'customer';
-  symbol: string;
   queueLevel?: 'long' | 'building' | 'short';
   queueCount?: number;
 }

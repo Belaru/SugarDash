@@ -4,6 +4,8 @@
 }
 
 .location-marker-icon {
+  display: grid;
+  place-items: center;
   border: 0;
   background: transparent;
 }
@@ -23,31 +25,32 @@
 
 .restaurant-marker,
 .legend-restaurant {
-  background: #c8664e;
+  background: #c8664e url('./restaurant-storefront.png') center / 58% no-repeat;
 }
 
 .courier-marker,
-.legend-courier {
-  background: #7656a8;
+.legend-courier,
+.trip-courier {
+  background: #7656a8 url('./courier-car.svg') center / 70% no-repeat;
 }
 
 .customer-marker {
-  background: #3985d5;
+  background: #3985d5 url('./dropoff-pin.svg') center / 72% no-repeat;
 }
 
 .restaurant-marker.queue-long,
 .queue-long {
-  background: #d64545;
+  background-color: #d64545;
 }
 
 .restaurant-marker.queue-building,
 .queue-building {
-  background: #e5a62f;
+  background-color: #e5a62f;
 }
 
 .restaurant-marker.queue-short,
 .queue-short {
-  background: #28a36a;
+  background-color: #28a36a;
 }
 
 .location-marker .status-dot {
@@ -140,11 +143,6 @@
   border-radius: 50%;
   color: white;
   font-size: 0.75rem;
-}
-
-.delivery-trip .trip-car,
-.delivery-trip .trip-courier {
-  background: #7656a8 url('./courier-car.svg') center / 70% no-repeat;
 }
 
 .delivery-trip > p { padding: 0 16px 12px; }

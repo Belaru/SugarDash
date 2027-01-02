@@ -29,7 +29,6 @@ export function getRestaurantStaffMapMarkers(restaurant: RestaurantStaffMapLocat
 			name: restaurant.restaurantName,
 			status: restaurant.status,
 			kind: 'restaurant',
-			symbol: 'R',
 		});
 	}
 
@@ -45,7 +44,6 @@ export function getRestaurantStaffMapMarkers(restaurant: RestaurantStaffMapLocat
 			name: courier.name,
 			status: 'carrying',
 			kind: 'courier',
-			symbol: 'C',
 		});
 	}
 

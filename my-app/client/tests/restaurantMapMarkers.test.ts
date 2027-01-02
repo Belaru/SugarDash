@@ -20,7 +20,6 @@ describe('getOpenRestaurantMarkers', () => {
       name: 'Open bakery',
       status: 'open',
       kind: 'restaurant',
-      symbol: 'R',
     }]);
   });
 });
@@ -44,7 +43,6 @@ describe('getRestaurantStaffMapMarkers', () => {
       name: 'Sugar Cafe',
       status: 'open',
       kind: 'restaurant',
-      symbol: 'R',
     }, {
       id: '22',
       latitude: 45.51,
@@ -52,7 +50,6 @@ describe('getRestaurantStaffMapMarkers', () => {
       name: 'Courier One',
       status: 'carrying',
       kind: 'courier',
-      symbol: 'C',
     }]);
   });
 });
@@ -78,7 +75,6 @@ describe('getCourierMapMarkers', () => {
       name: 'Sugar Cafe',
       status: 'picked_up',
       kind: 'restaurant',
-      symbol: 'R',
     }, {
       id: '42-customer',
       latitude: 45.51,
@@ -86,7 +82,6 @@ describe('getCourierMapMarkers', () => {
       name: 'Customer delivery location',
       status: 'picked_up',
       kind: 'customer',
-      symbol: 'D',
     }]);
 
     assert.deepEqual(getCourierMapMarkers(
@@ -101,7 +96,6 @@ describe('getCourierMapMarkers', () => {
       name: 'Sugar Cafe',
       status: 'ready',
       kind: 'restaurant',
-      symbol: 'R',
     }]);
     assert.deepEqual(getCourierMapMarkers(null, null, null, 'ready'), []);
     assert.deepEqual(getCourierMapMarkers(null, {

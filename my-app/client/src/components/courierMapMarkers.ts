@@ -30,7 +30,6 @@ export function getCourierMapMarkers(
       name: pickupRestaurant.restaurantName,
       status: orderStatus,
       kind: 'restaurant',
-      symbol: 'R',
     });
   }
 
@@ -42,7 +41,6 @@ export function getCourierMapMarkers(
       name: 'Customer delivery location',
       status: orderStatus,
       kind: 'customer',
-      symbol: 'D',
     });
   }
 

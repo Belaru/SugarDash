@@ -93,7 +93,6 @@ export default function OperatorDashboard({ token }: { token: string }) {
         name: restaurant.restaurantName,
         status: restaurant.status,
         kind: 'restaurant' as const,
-        symbol: 'R',
         queueLevel: restaurant.preparationQueueLevel,
         queueCount: restaurant.preparationQueueCount,
       })),
@@ -104,7 +103,6 @@ export default function OperatorDashboard({ token }: { token: string }) {
         name: courier.name,
         status: courier.status,
         kind: 'courier' as const,
-        symbol: 'C',
       })),
     ];
   }, [data]);
@@ -549,7 +547,7 @@ export default function OperatorDashboard({ token }: { token: string }) {
                 </p>
               )}
               <div className="map-legend" aria-label="Map legend">
-                <div className="legend-group"><strong>Map markers</strong><span><i className="legend-restaurant">R</i> Restaurant</span><span><i className="legend-courier">C</i> Courier</span></div>
+                <div className="legend-group"><strong>Map markers</strong><span><i className="legend-restaurant" aria-hidden="true" /> Restaurant</span><span><i className="legend-courier" aria-hidden="true" /> Courier</span></div>
                 <div className="legend-group"><strong>Preparation queue</strong><span><i className="queue-key queue-short" /> Short: 0–2</span><span><i className="queue-key queue-building" /> Building: 3–5</span><span><i className="queue-key queue-long" /> Long: 6+ or paused</span></div>
                 <div className="legend-group"><strong>Restaurant status</strong><span><i className="status-dot status-open" /> Open</span><span><i className="status-dot status-paused" /> Paused</span><span><i className="status-dot status-closed" /> Closed</span></div>
                 <div className="legend-group"><strong>Courier status</strong><span><i className="status-dot status-idle" /> Idle</span><span><i className="status-dot status-assigned" /> Assigned</span><span><i className="status-dot status-carrying" /> Carrying</span></div>

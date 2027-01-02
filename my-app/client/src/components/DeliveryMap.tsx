@@ -53,9 +53,9 @@ export function DeliveryMap({ token, orderId, onStatus }: Props) {
       <MapWidget markers={markers} motion={{ trip, receivedAt, delivering }}
         ariaLabel="Simulated courier route" onTileError={tileError} />
       <footer>
-        <span><b className="trip-car" aria-hidden="true" />Courier</span>
-        <span><b className="restaurant-marker">R</b>Pickup</span>
-        {delivering && trip.destination && <span><b className="customer-marker">D</b>Drop-off</span>}
+        <span><b className="courier-marker" aria-hidden="true" />Courier</span>
+        <span><b className="restaurant-marker" aria-hidden="true" />Pickup</span>
+        {delivering && trip.destination && <span><b className="customer-marker" aria-hidden="true" />Drop-off</span>}
       </footer>
       {!trip.destination && <p role="status">No delivery pin saved. Showing the pickup location only.</p>}
       {tilesFailed && <p role="status">Map tiles unavailable. Check your connection.</p>}

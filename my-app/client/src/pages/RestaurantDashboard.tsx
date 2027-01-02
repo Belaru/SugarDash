@@ -235,7 +235,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 			{restaurant && (
 				<section className="restaurant-location-section" aria-labelledby="restaurant-location-heading">
 					<h2 id="restaurant-location-heading">Restaurant and picked-up courier locations</h2>
-					<p className="muted">R marks this restaurant; C marks couriers carrying an order from it.</p>
+					<p className="muted">The storefront marks your restaurant. Cars show couriers carrying your orders.</p>
 					{mapRefreshError && (
 						<p className="alert alert-error" role="alert">
 							Could not refresh courier locations. Showing the last loaded data. {mapRefreshError}

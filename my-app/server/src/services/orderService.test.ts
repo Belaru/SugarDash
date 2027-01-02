@@ -15,7 +15,7 @@ import {
 
 interface HarnessOptions {
 	user?: AuthenticatedUser | null;
-	customerProfile?: { deliveryAddress: string; city: string; country: string } | null;
+	customerProfile?: { hasPin?: boolean; deliveryAddress: string; city: string; country: string } | null;
 	restaurantExists?: boolean;
 	restaurantOpen?: boolean;
 	itemExists?: boolean;
@@ -47,10 +47,11 @@ function createHarness(options: HarnessOptions = {}) {
 			findCustomerProfile: async () => options.customerProfile === undefined
 				? {
 					deliveryAddress: "1455 De Maisonneuve Blvd W",
-					city: "Paris",
-					country: "France",
+					city: "Montréal",
+					country: "Canada",
+					hasPin: true,
 				}
-				: options.customerProfile,
+				: options.customerProfile && { hasPin: true, ...options.customerProfile },
 			findRestaurant: async (id) => options.restaurantExists !== false && id === "restaurant-1"
 				? { id, isOpen: options.restaurantOpen ?? true }
 				: null,
@@ -131,6 +132,8 @@ describe("OrderService", () => {
 	it("requires a saved delivery address before creating an order", async () => {
 		for (const customerProfile of [
 			null,
+			{ deliveryAddress: "1455 De Maisonneuve Blvd W", city: "Montreal", country: "Canada", hasPin: false },
+			{ deliveryAddress: "1 Rue Example", city: "Paris", country: "France" },
 			{ deliveryAddress: "", city: "Paris", country: "France" },
 			{ deliveryAddress: "123 Main St", city: "Paris", country: "France" },
 			{ deliveryAddress: "Montreal Default St", city: "Paris", country: "France" },

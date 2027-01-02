@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { cancelOrder, getCustomerOrder, listCustomerOrders, placeOrder } from '../api/orders';
 import { getCustomerProfile, saveCustomerProfile, type CustomerProfile } from '../api/customerProfile';
 import { CancellationNote } from '../ui/Cancellation';
+import { AddressSearch } from '../components/AddressSearch';
 import { DeliveryMap } from '../components/DeliveryMap';
 import { MapWidget } from '../components/MapWidget';
 import { getOpenRestaurantMarkers } from '../components/restaurantMapMarkers';
@@ -122,6 +123,8 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     && customerProfile.country.trim()
   );
   const profileIsSaved = profileComplete
+    && customerProfile.latitude != null && customerProfile.longitude != null
+    && /^(montreal|montréal)$/i.test(customerProfile.city.trim()) && /^(canada|ca)$/i.test(customerProfile.country.trim())
     && savedCustomerProfile?.deliveryAddress === customerProfile.deliveryAddress.trim()
     && savedCustomerProfile.latitude === customerProfile.latitude
     && savedCustomerProfile.longitude === customerProfile.longitude
@@ -152,7 +155,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     void getCustomerProfile(token)
       .then((profile) => {
         if (active) {
-          setCustomerProfile(profile);
+          setCustomerProfile({ ...profile, city: profile.city || 'Montréal', country: profile.country || 'Canada' });
           setSavedCustomerProfile(profile);
           setProfileError(null);
         }
@@ -440,7 +443,6 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
       {loading && <p className="muted">Loading restaurant data...</p>}
       {error && <div role="alert" className="alert alert-error">Error loading restaurant data: {error}</div>}
       {profileLoading && <p className="muted">Loading your customer profile...</p>}
-      {profileError && <div role="alert" className="alert alert-error">{profileError}</div>}
 
       {!loading && !error && (
         <>
@@ -521,67 +523,56 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
               <button type="button" className="btn btn-secondary" onClick={() => setView('browse')}>Back to menus</button>
             </div>
             <form onSubmit={handleSaveCustomerProfile} className="customer-profile-form">
-              <h3>Delivery details</h3>
-              <div className="customer-profile-fields">
-                <div className="form-row">
-                  <label htmlFor="delivery-address">Delivery address</label>
-                  <input
-                    id="delivery-address"
-                    autoComplete="street-address"
-                    value={customerProfile.deliveryAddress}
-                    onChange={(event) => setCustomerProfile((profile) => ({
-                      ...profile,
-                      deliveryAddress: event.target.value,
-                      latitude: null, longitude: null,
-                    }))}
-                    disabled={profileLoading || savingProfile}
-                    required
-                  />
+              <div className="delivery-heading">
+                <div className="delivery-title">
+                  <h3>Delivery details</h3>
+                  <span className="delivery-area">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    Montréal only
+                  </span>
                 </div>
+                {profileError ? (
+                  <div id="delivery-error" role="alert" className="alert alert-error">{profileError}</div>
+                ) : profileIsSaved && (
+                  <p className="customer-profile-saved" role="status">✓ Delivery address and pin saved</p>
+                )}
+              </div>
+              <div className="customer-profile-fields">
+                <AddressSearch error={profileError} onError={setProfileError} token={token} value={customerProfile.deliveryAddress} saved={profileIsSaved}
+                  disabled={profileLoading || savingProfile}
+                  onChange={profile => {
+                    setCustomerProfile(profile);
+                    setProfileError(null);
+                    setPlacingPin(false);
+                  }} />
                 <div className="form-row">
                   <label htmlFor="delivery-city">City</label>
-                  <input
-                    id="delivery-city"
-                    autoComplete="address-level2"
-                    value={customerProfile.city}
-                    onChange={(event) => setCustomerProfile((profile) => ({
-                      ...profile,
-                      city: event.target.value,
-                      latitude: null, longitude: null,
-                    }))}
-                    disabled={profileLoading || savingProfile}
-                    required
-                  />
+                  <input id="delivery-city" value={customerProfile.city} readOnly />
                 </div>
                 <div className="form-row">
                   <label htmlFor="delivery-country">Country</label>
-                  <input
-                    id="delivery-country"
-                    autoComplete="country-name"
-                    value={customerProfile.country}
-                    onChange={(event) => setCustomerProfile((profile) => ({
-                      ...profile,
-                      country: event.target.value,
-                      latitude: null, longitude: null,
-                    }))}
-                    disabled={profileLoading || savingProfile}
-                    required
-                  />
+                  <input id="delivery-country" value={customerProfile.country} readOnly />
                 </div>
               </div>
-              <div className="customer-profile-save-slot">
-                {profileIsSaved ? (
-                  <p className="customer-profile-saved" role="status">✓ {hasPin ? 'Delivery address and pin saved' : 'Address saved. Set a delivery pin below for tracking.'}</p>
-                ) : (
+              {!profileIsSaved && (
+                <div className="customer-profile-save-slot">
                   <button
                     type="submit"
                     className="btn btn-secondary"
                     disabled={profileLoading || savingProfile || !profileComplete}
                   >
-                    {savingProfile ? 'Saving delivery details...' : 'Save delivery details'}
+                    {savingProfile ? 'Checking address...' : 'Save delivery details'}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
+              <footer className="delivery-credits">
+                <span>Street data <a target="_blank" rel="noopener noreferrer" href="https://www.donneesquebec.ca/recherche/dataset/vmtl-adresses-ponctuelles">Ville de Montréal</a></span>
+                <span>Address verification by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a></span>
+                <span>Map data © <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
+              </footer>
             </form>
             <section className="customer-restaurant-map-section" aria-labelledby="customer-restaurant-map-heading">
               <h3 id="customer-restaurant-map-heading">Open restaurants</h3>
@@ -599,10 +590,15 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                 onClick={() => setPlacingPin(!placingPin)}>
                 {placingPin ? 'Cancel pin placement' : hasPin ? 'Move delivery pin' : 'Set delivery pin'}
               </button>
+              {hasPin && <button type="button" className="btn btn-secondary" disabled={savingProfile}
+                onClick={() => {
+                  setPlacingPin(false);
+                  setCustomerProfile(current => ({ ...current, latitude: null, longitude: null }));
+                }}>Use automatic pin</button>}
               <p className="muted" role="status">
                 {placingPin ? 'Tap your delivery location on the map, then save delivery details above.'
                   : hasPin ? 'The blue pin marks your drop-off. Save any changes above.'
-                  : 'Add a delivery pin to see the courier move toward your address after pickup.'}
+                  : 'Save your address for an automatic pin, or choose an entrance close to the building.'}
               </p>
               <div className="customer-map-shell">
                 <MapWidget

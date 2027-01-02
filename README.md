@@ -132,6 +132,28 @@ npm start
 cd ../client
 npm run build
 ```
+### Montréal delivery address checks
+
+Create a free key in [Geoapify MyProjects](https://myprojects.geoapify.com/).
+For local development set `GEOAPIFY_API_KEY` in `my-app/server/.env` and restart the server.
+For Docker Compose put the variable in the root `.env` and recreate the server container.
+Keep the key out of the client and source control.
+
+The server suggests up to five matches after 250 ms. It checks a compressed index of
+street names and civic numbers derived from [Ville de Montréal, Adresse ponctuelle](https://www.donneesquebec.ca/recherche/dataset/vmtl-adresses-ponctuelles)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). To refresh the index,
+download the city CSV and run `node scripts/build-street-suggestions.mjs path/to/adresses.csv` from `my-app/server`.
+For numbered streets without a local match the server requests [Geoapify address suggestions](https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/).
+Selecting a match fills the street, city and country. The server checks the building
+and places the pin before saving. Saving repeats the check using the
+[Geoapify geocoder](https://apidocs.geoapify.com/docs/geocoding/forward-geocoding/).
+Use a street address such as `1455 Boulevard De Maisonneuve Ouest`.
+The server requires one high-confidence building match in Montréal, Canada.
+It cannot verify individual apartments or guarantee deliverability.
+You can adjust the automatic map pin within 150 metres of the building.
+Existing Montréal profiles with pins remain usable without a lookup.
+New saves require a working key.
+
 ## 5. Demo accounts
  
 The server creates these accounts at startup. All use the password `pass123`.

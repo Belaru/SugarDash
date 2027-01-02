@@ -402,16 +402,18 @@ export class PostgresOrderStore implements OrderRepository, OrderCatalog {
     }
 
     async findCustomerProfile(customerId: string): Promise<{
+        hasPin: boolean;
         deliveryAddress: string;
         city: string;
         country: string;
     } | null> {
         const result = await this.database.query<{
+            hasPin: boolean;
             deliveryAddress: string | null;
             city: string | null;
             country: string | null;
         }>(
-            `SELECT "deliveryAddress", city, country
+            `SELECT "deliveryAddress", city, country, (latitude IS NOT NULL AND longitude IS NOT NULL) AS "hasPin"
              FROM public."Customer"
              WHERE "accountID" = $1`,
             [customerId],
@@ -421,6 +423,7 @@ export class PostgresOrderStore implements OrderRepository, OrderCatalog {
 
         return profile
             ? {
+                hasPin: profile.hasPin,
                 deliveryAddress: profile.deliveryAddress ?? "",
                 city: profile.city ?? "",
                 country: profile.country ?? "",

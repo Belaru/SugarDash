@@ -1,0 +1,24 @@
+.address-input { position: relative; }
+.address-input ul {
+  position: absolute;
+  z-index: 999;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px;
+  width: 100%;
+  max-height: min(45vh, 350px);
+  overflow-y: auto;
+  list-style: none;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #23343a24;
+}
+.address-input li { cursor: pointer; padding: 7px 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.address-input li:hover, .address-input li[aria-selected="true"] { background: var(--accent-light); }
+.address-search small { display: block; color: #496368; }
+.address-search > small:not(:empty) { margin-top: 6px; }
+@media (min-width: 641px) {
+  .customer-profile-form .customer-profile-fields { grid-template-columns: 2fr 1fr 1fr; }
+  .customer-profile-fields .form-row { min-width: 0; }
+}

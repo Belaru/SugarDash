@@ -14,8 +14,8 @@ interface CustomerProfileResponse extends CustomerProfile {
   error?: string;
 }
 
-async function requestCustomerProfile(token: string, init?: RequestInit): Promise<CustomerProfileResponse> {
-  const response = await fetch(CUSTOMER_PROFILE_URL, {
+async function requestCustomerProfile<T = CustomerProfileResponse>(token: string, init?: RequestInit, path = ''): Promise<T> {
+  const response = await fetch(CUSTOMER_PROFILE_URL + path, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -33,7 +33,17 @@ async function requestCustomerProfile(token: string, init?: RequestInit): Promis
     throw new Error(message);
   }
 
-  return body as CustomerProfileResponse;
+  return body as T;
+}
+
+export type AddressOption = CustomerProfile & { postcode: string };
+
+export function lookupAddress(token: string, deliveryAddress: string, signal: AbortSignal, verify: true): Promise<CustomerProfile>;
+export function lookupAddress(token: string, deliveryAddress: string, signal: AbortSignal, verify?: false): Promise<AddressOption[]>;
+export function lookupAddress(token: string, deliveryAddress: string, signal: AbortSignal, verify = false) {
+  return requestCustomerProfile<CustomerProfile | AddressOption[]>(token, {
+    method: 'POST', signal, body: JSON.stringify({ deliveryAddress, verify }),
+  }, '/lookup');
 }
 
 export async function getCustomerProfile(token: string): Promise<CustomerProfile> {

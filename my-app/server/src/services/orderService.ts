@@ -1,3 +1,4 @@
+	import { inDeliveryArea } from "../application/REG/AddressValidator.js";
 	import { Role } from "../domain/REG/Role.js";
 	import { hasDeliveryAddress, hasDeliveryCity, hasDeliveryCountry } from "../domain/REG/Account.js";
 	import { Order, type NewOrder, type OrderStatusChange } from "../domain/ORD/Order.js";
@@ -31,6 +32,7 @@
 		findRestaurant(restaurantId: string): Promise<Restaurant | null>;
 		findMenuItem(itemId: string): Promise<MenuItem | null>;
 		findCustomerProfile(customerId: string): Promise<{
+			hasPin: boolean;
 			deliveryAddress: string;
 			city: string;
 			country: string;
@@ -123,7 +125,8 @@ export class OrderService {
 		private async validateCustomerProfile(customerId: string): Promise<void> {
 			const customerProfile = await this.dependencies.catalog.findCustomerProfile(customerId);
 			if (
-				!hasDeliveryAddress(customerProfile?.deliveryAddress)
+				!customerProfile?.hasPin || !inDeliveryArea(customerProfile.city, customerProfile.country)
+				|| !hasDeliveryAddress(customerProfile.deliveryAddress)
 				|| !hasDeliveryCity(customerProfile?.city)
 				|| !hasDeliveryCountry(customerProfile?.country)
 			) {

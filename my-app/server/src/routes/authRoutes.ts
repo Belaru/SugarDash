@@ -1,3 +1,4 @@
+import { AddressValidationError, suggestAddresses, validateAddress } from '../application/REG/AddressValidator.js';
 import { Router, Request, Response } from 'express';
 import { RegistrationService } from '../application/REG/RegistrationService.js';
 import {AuthenticationService} from '../application/REG/AuthenticationService.js';
@@ -89,6 +90,35 @@ router.get('/customer-address', async (req: Request, res: Response) => {
   }
 });
 
+router.post('/customer-address/lookup', async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '').trim();
+  const account = token ? authService.getCurrentUser(token) : null;
+  if (!account || account.role !== Role.CUSTOMER) {
+    res.status(account ? 403 : 401).json({ error: 'Sign in as a customer to search for addresses.' });
+    return;
+  }
+  const { deliveryAddress, verify } = req.body ?? {};
+  if (!isNonEmptyString(deliveryAddress) || deliveryAddress.length > 200) {
+    res.status(400).json({ error: 'Enter a street address up to 200 characters.' });
+    return;
+  }
+  try {
+    if (verify === true) {
+      const profile = { deliveryAddress, city: 'Montréal', country: 'Canada' };
+      res.json({ ...profile, ...await validateAddress(profile) });
+    } else {
+      res.json(await suggestAddresses(deliveryAddress));
+    }
+  } catch (error) {
+    if (error instanceof AddressValidationError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    res.status(500).json({ error: 'Could not search for addresses.' });
+  }
+});
+
 router.put('/customer-address', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '').trim();
   const account = token ? authService.getCurrentUser(token) : null;
@@ -120,8 +150,9 @@ router.put('/customer-address', async (req: Request, res: Response) => {
   }
 
   try {
+    const pin = await validateAddress({ deliveryAddress, city, country, latitude, longitude });
     const updated = await registrationService.updateCustomerProfile(account.accountID, {
-      latitude, longitude,
+      ...pin,
       deliveryAddress,
       city,
       country,
@@ -131,13 +162,17 @@ router.put('/customer-address', async (req: Request, res: Response) => {
       return;
     }
     res.json({
-      latitude, longitude,
+      ...pin,
       deliveryAddress: deliveryAddress.trim(),
       city: city.trim(),
       country: country.trim(),
     });
   } catch (error) {
-    res.status(400).json({ error: error instanceof Error ? error.message : 'Could not save customer profile.' });
+    if (error instanceof AddressValidationError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    res.status(500).json({ error: 'Could not save customer profile.' });
   }
 });
 

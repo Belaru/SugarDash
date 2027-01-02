@@ -1,6 +1,4 @@
 import { Role } from './Role.js';
-//should add logic to convert all three to longitute and latitude and store in the database, also use as a check if it exists and then
-//can check if it is a real address =? google api?
 export function hasDeliveryAddress(address: string | null | undefined): boolean {
   const normalizedAddress = address?.trim().toLowerCase();
   return Boolean(normalizedAddress)

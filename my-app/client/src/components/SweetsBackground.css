@@ -1,0 +1,38 @@
+#root {
+  isolation: isolate;
+}
+
+.sweets-background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sweets-background img {
+  position: absolute;
+  translate: -50% -50%;
+  opacity: 0.55;
+  animation: sweet-float ease-in-out infinite alternate;
+}
+
+@keyframes sweet-float {
+  from { transform: translate(0, 5vh) rotate(-18deg); }
+  50% { transform: translate(var(--drift), -1vh) rotate(6deg); }
+  to { transform: translate(0, -8vh) rotate(24deg); }
+}
+
+@media (max-width: 760px) {
+  .sweets-background img { max-width: 33px; opacity: 0.42; }
+  .sweets-background img:is(:nth-child(6n + 2), :nth-child(6n + 5)) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweets-background img { animation: none; }
+}
+
+@media print {
+  .sweets-background { display: none; }
+}

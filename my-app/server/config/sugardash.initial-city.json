@@ -23,12 +23,14 @@
           },
           {
             "itemId": 102,
+            "imageUrl": "/menu/sugar-dash/chocolate_eclairs.webp",
             "itemName": "Chocolate Eclair",
             "price": 5.75,
             "status": "sold_out"
           },
           {
             "itemId": 103,
+            "imageUrl": "/menu/sugar-dash/vanilla_macarons.avif",
             "itemName": "Vanilla Macaron Box",
             "price": 12.0,
             "status": "available"
@@ -46,18 +48,21 @@
         "items": [
           {
             "itemId": 201,
+            "imageUrl": "/menu/old-port/strawberry_cheesecake.webp",
             "itemName": "Strawberry Cheesecake",
             "price": 8.25,
             "status": "available"
           },
           {
             "itemId": 202,
+            "imageUrl": "/menu/old-port/lemon_tart.jpg",
             "itemName": "Lemon Tart",
             "price": 6.0,
             "status": "available"
           },
           {
             "itemId": 203,
+            "imageUrl": "/menu/old-port/brownie_sundae.jpg",
             "itemName": "Brownie Sundae",
             "price": 7.5,
             "status": "available"
@@ -75,18 +80,21 @@
     "items": [
       {
         "itemId": 301,
+        "imageUrl": "/menu/mile-end/pistachio_croissant.jpg",
         "itemName": "Pistachio Croissant",
         "price": 6.25,
         "status": "available"
       },
       {
         "itemId": 302,
+        "imageUrl": "/menu/mile-end/chocolate_mousse.webp",
         "itemName": "Chocolate Mousse",
         "price": 7.0,
         "status": "available"
       },
       {
         "itemId": 303,
+        "imageUrl": "/menu/mile-end/raspberry_macarons.jpg",
         "itemName": "Raspberry Macaron Box",
         "price": 11.5,
         "status": "available"

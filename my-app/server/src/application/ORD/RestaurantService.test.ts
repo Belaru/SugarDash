@@ -94,7 +94,14 @@ describe('RestaurantService', () => {
     await assert.rejects(() => service.loadRestaurants(), /Invalid restaurantPosition coordinates/);
   });
 
-  it('rejects non-HTTP(S) menu image URLs returned by the database', async () => {
+  it('loads bundled dessert photos from the menu directory', async () => {
+    const imageUrl = '/menu/old-port/lemon_tart.jpg';
+    const { service } = createHarness({ restaurants: [restaurantRow], menu: [{ ...menuRow, imageUrl }] });
+    const [restaurant] = await service.loadRestaurants();
+    assert.equal(restaurant.menu.items[0].imageUrl, imageUrl);
+  });
+
+  it('rejects unsafe menu image URLs returned by the database', async () => {
     const { service } = createHarness({
       restaurants: [restaurantRow],
       menu: [{ ...menuRow, imageUrl: 'javascript:alert(1)' }],

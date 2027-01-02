@@ -486,7 +486,12 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                         <tbody>
                           {restaurant.menu.items.map((item) => (
                             <tr key={item.itemId}>
-                              <td>{item.itemName}</td>
+                              <td>
+                                <div className="menu-item-name">
+                                  {item.imageUrl && <img src={item.imageUrl} alt="" loading="lazy" />}
+                                  {item.itemName}
+                                </div>
+                              </td>
                               <td>${item.price.toFixed(2)}</td>
                               <td className="col-status">
                                 <span className={`badge badge-${item.status}`}>

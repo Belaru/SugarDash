@@ -23,6 +23,7 @@ export interface InitialCityCourier {
 
 export type InitialCityMenuItem = {
   itemId: number;
+  imageUrl?: string;
   itemName: string;
   price: number;
   status: MenuItemStatus;

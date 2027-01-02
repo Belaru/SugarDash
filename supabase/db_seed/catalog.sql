@@ -25,14 +25,14 @@ BEGIN
   INSERT INTO public."MenuItems" ("itemID", "itemName", "itemPrice", "itemStatus", "menuID", "imageUrl")
   VALUES
     (101, 'Maple Tarte', 6.5, 'available', 1, 'https://imgs.search.brave.com/2gFoG4_kCS_wEitJJHwrhVPv1ZuiBHSV7nPAbCta3H4/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9jZWxl/YnJhdGlvbmdlbmVy/YXRpb24uY29tL3dw/LWNvbnRlbnQvdXBs/b2Fkcy8yMDEwLzEy/L01hcGxlLUJ1dHRl/ci1UYXJ0cy0xLmpw/Zw'),
-    (102, 'Chocolate Eclair', 5.75, 'sold_out', 1, NULL),
-    (103, 'Vanilla Macaron Box', 12, 'available', 1, NULL),
-    (201, 'Strawberry Cheesecake', 8.25, 'available', 2, NULL),
-    (202, 'Lemon Tart', 6, 'available', 2, NULL),
-    (203, 'Brownie Sundae', 7.5, 'available', 2, NULL),
-    (301, 'Pistachio Croissant', 6.25, 'available', 3, NULL),
-    (302, 'Chocolate Mousse', 7, 'available', 3, NULL),
-    (303, 'Raspberry Macaron Box', 11.5, 'available', 3, NULL),
+    (102, 'Chocolate Eclair', 5.75, 'sold_out', 1, '/menu/sugar-dash/chocolate_eclairs.webp'),
+    (103, 'Vanilla Macaron Box', 12, 'available', 1, '/menu/sugar-dash/vanilla_macarons.avif'),
+    (201, 'Strawberry Cheesecake', 8.25, 'available', 2, '/menu/old-port/strawberry_cheesecake.webp'),
+    (202, 'Lemon Tart', 6, 'available', 2, '/menu/old-port/lemon_tart.jpg'),
+    (203, 'Brownie Sundae', 7.5, 'available', 2, '/menu/old-port/brownie_sundae.jpg'),
+    (301, 'Pistachio Croissant', 6.25, 'available', 3, '/menu/mile-end/pistachio_croissant.jpg'),
+    (302, 'Chocolate Mousse', 7, 'available', 3, '/menu/mile-end/chocolate_mousse.webp'),
+    (303, 'Raspberry Macaron Box', 11.5, 'available', 3, '/menu/mile-end/raspberry_macarons.jpg'),
     (305, 'Caramel Cookies', 5, 'available', 1, NULL);
 
   PERFORM setval(pg_get_serial_sequence('public."Restaurant"', 'restaurantID'), max("restaurantID")) FROM public."Restaurant";

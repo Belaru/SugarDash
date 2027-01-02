@@ -319,7 +319,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 										{editingMenuItem?.itemId === item.itemId ? (
 											<input
 												className="menu-image-url-field"
-												type="url"
+												type="text" inputMode="url"
 												aria-label={`Image URL for ${item.itemName}`}
 												placeholder="https://example.com/image.jpg"
 												maxLength={2048}

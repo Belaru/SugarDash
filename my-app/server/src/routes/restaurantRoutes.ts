@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { AuthenticationService } from '../application/REG/AuthenticationService.js';
 import { RegistrationService } from '../application/REG/RegistrationService.js';
 import { Role } from '../domain/REG/Role.js';
+import { isMenuImageUrl } from '../application/ORD/MenuService.js';
 import { RestaurantService } from '../application/ORD/RestaurantService.js';
 import { MenuItemStatus } from '../domain/ORD/MenuItemStatus.js';
 import { RatingService } from '../application/RAT/RatingService.js';
@@ -147,18 +148,9 @@ router.patch('/me/menu-items/:itemId', async (req, res) => {
     res.status(400).json({ error: 'Image URL must be 2048 characters or fewer.' });
     return;
   }
-  if (imageUrl) {
-    let parsedImageUrl: URL;
-    try {
-      parsedImageUrl = new URL(imageUrl);
-    } catch {
-      res.status(400).json({ error: 'Image URL must be a valid HTTP or HTTPS URL.' });
-      return;
-    }
-    if (parsedImageUrl.protocol !== 'http:' && parsedImageUrl.protocol !== 'https:') {
-      res.status(400).json({ error: 'Image URL must be a valid HTTP or HTTPS URL.' });
-      return;
-    }
+  if (imageUrl && !isMenuImageUrl(imageUrl)) {
+    res.status(400).json({ error: 'Use an HTTP or HTTPS image URL or a local menu image path.' });
+    return;
   }
 
   try {

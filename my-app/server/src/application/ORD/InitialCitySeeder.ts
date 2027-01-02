@@ -62,14 +62,15 @@ async function synchronizeRestaurantData(
     for (const item of restaurant.menu.items) {
       await client.query(
         `INSERT INTO public."MenuItems"
-           ("itemID", "itemName", "itemPrice", "itemStatus", "menuID")
-         VALUES ($1, $2, $3, $4, $5)
+           ("itemID", "itemName", "itemPrice", "itemStatus", "menuID", "imageUrl")
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT ("itemID") DO UPDATE
          SET "itemName" = EXCLUDED."itemName",
              "itemPrice" = EXCLUDED."itemPrice",
              "itemStatus" = EXCLUDED."itemStatus",
+             "imageUrl" = COALESCE("MenuItems"."imageUrl", EXCLUDED."imageUrl"),
              "menuID" = EXCLUDED."menuID";`,
-        [item.itemId, item.itemName, item.price, item.status, menuId]
+        [item.itemId, item.itemName, item.price, item.status, menuId, item.imageUrl ?? null]
       );
     }
 

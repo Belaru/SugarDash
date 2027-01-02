@@ -43,6 +43,16 @@ function parseMenuItemStatus(status: string, itemId: number): MenuItemStatus {
   }
 }
 
+export function isMenuImageUrl(value: string): boolean {
+  if (/^\/menu\/[a-z0-9_-]+\/[a-z0-9_-]+\.(?:jpe?g|png|webp|avif)$/i.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function parseImageUrl(value: unknown, itemId: number): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== 'string') {
@@ -52,13 +62,7 @@ function parseImageUrl(value: unknown, itemId: number): string | null {
   const imageUrl = value.trim();
   if (!imageUrl) return null;
 
-  let url: URL;
-  try {
-    url = new URL(imageUrl);
-  } catch {
-    throw new Error(`Invalid imageUrl returned for menu item ${itemId}.`);
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+  if (!isMenuImageUrl(imageUrl)) {
     throw new Error(`Invalid imageUrl returned for menu item ${itemId}.`);
   }
   return imageUrl;

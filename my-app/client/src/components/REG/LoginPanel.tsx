@@ -24,14 +24,13 @@ export const LoginPanel: React.FC<Props> = ({ onLoginSuccess, onError }) => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const login = async (username: string, loginPassword: string) => {
     setLoading(true);
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountName: accountName.trim(), password }),
+        body: JSON.stringify({ accountName: username.trim(), password: loginPassword }),
       });
 
       const data = await res.json() as { sessionToken: string; account: SignedInAccount; error?: string };
@@ -46,6 +45,11 @@ export const LoginPanel: React.FC<Props> = ({ onLoginSuccess, onError }) => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void login(accountName, password);
   };
 
   return (
@@ -80,16 +84,14 @@ export const LoginPanel: React.FC<Props> = ({ onLoginSuccess, onError }) => {
       >
         {loading ? 'Logging in...' : 'Log In'}
       </button>
-      <div className="demo-login-fillers" aria-label="Fill demo login credentials">
+      <div className="demo-login-fillers" role="group" aria-label="Log in as a demo user">
         {demoAccounts.map(({ label, username }) => (
           <button
             key={username}
             type="button"
             className="btn btn-secondary demo-login-filler"
-            onClick={() => {
-              setAccountName(username);
-              setPassword('pass123');
-            }}
+            disabled={loading}
+            onClick={() => void login(username, 'pass123')}
           >
             {label}
           </button>

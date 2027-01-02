@@ -95,7 +95,15 @@
 		}
 	}
 
-	export class OrderService {
+	function cancellationReason(value: unknown): string {
+  const reason = typeof value === 'string' ? value.trim() : '';
+  if (!reason || reason.length > 300 || reason.includes('\0')) {
+    throw new OrderServiceError('VALIDATION', 'Enter a cancellation reason of 1 to 300 characters.');
+  }
+  return reason;
+}
+
+export class OrderService {
 		constructor(private readonly dependencies: OrderServiceDependencies) {}
 
 		async placeOrder(request: PlaceOrderRequest): Promise<Order> {
@@ -162,7 +170,7 @@
 			}));
 		}
 
-		async cancelOrder(orderId: string): Promise<Order> {
+		async cancelOrder(orderId: string, reason: unknown): Promise<Order> {
 			const customer = await this.requireCustomer();
 			const order = await this.findCustomerOrder(orderId, customer.id);
 			const expectedStatus = order.status;
@@ -170,7 +178,7 @@
 				throw new OrderServiceError("CONFLICT", "Only placed orders can be cancelled.");
 			}
 
-			const transitionEvents = captureTransitionEvents(order, () => order.cancel());
+			const transitionEvents = captureTransitionEvents(order, () => order.cancel(cancellationReason(reason)));
 			const updated = await this.dependencies.orders.updateStatus(order, expectedStatus, transitionEvents);
 			if (!updated) {
 				throw new OrderServiceError("CONFLICT", "Order status changed before it could be cancelled.");
@@ -218,11 +226,11 @@
 			);
 		}
 
-		async cancelRestaurantOrder(orderId: string): Promise<Order> {
+		async cancelRestaurantOrder(orderId: string, reason: unknown): Promise<Order> {
 			return this.transitionRestaurantOrder(
 				orderId,
 				[OrderStatus.PLACED, OrderStatus.ACCEPTED, OrderStatus.PREPARING],
-				(order) => order.cancelByRestaurant(),
+				(order) => order.cancelByRestaurant(cancellationReason(reason)),
 			);
 		}
 

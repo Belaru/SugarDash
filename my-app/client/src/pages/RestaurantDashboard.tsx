@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { CancellationNote, CancelOrderButton } from '../ui/Cancellation';
 import { MapWidget } from '../components/MapWidget';
 import { getRestaurantStaffMapMarkers } from '../components/restaurantStaffMapMarkers';
 import { listRestaurantOrders, updateRestaurantOrder, type RestaurantOrderAction } from '../api/orders';
@@ -60,6 +61,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 	const [updatingMenuItemId, setUpdatingMenuItemId] = useState<number | null>(null);
 	const [editingMenuItem, setEditingMenuItem] = useState<MenuItemEdit | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [cancelledOrder, setCancelledOrder] = useState<Order | null>(null);
 	const [orderActionError, setOrderActionError] = useState<{ orderId: number; message: string } | null>(null);
 	const [mapTileError, setMapTileError] = useState<string | null>(null);
 	const [mapRefreshError, setMapRefreshError] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 				if (active) setLoading(false);
 			});
 		return () => { active = false; };
-	}, [token]);
+	}, [token, view]);
 
 	useEffect(() => {
 		let active = true;
@@ -400,6 +402,14 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 			</>}
 			{view === 'orders' && <>
 			<h3>Restaurant Orders</h3>
+			{cancelledOrder && (
+				<div role="status" className="alert alert-success">
+					Order #{cancelledOrder.orderId} cancelled. The customer can see your reason in Order History.
+					<button className="link-btn" type="button" onClick={() => setCancelledOrder(null)}>Dismiss</button>
+				</div>
+			)}
+			{currentOrders.some(order => actionsByStatus[order.orderStatus]?.includes('cancel')) &&
+				<p className="muted">You can cancel an order until you mark it ready.</p>}
 
 			{!loading && currentOrders.length === 0 && <p className="muted">No current orders for this restaurant.</p>}
 
@@ -434,18 +444,20 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 						</td>
 						<td>
 						<div className="actions">
-							{(actionsByStatus[order.orderStatus] ?? []).map((action) => (
-							<button
-								key={action}
-								type="button"
-								className={action === 'cancel' ? 'btn btn-secondary' : 'btn'}
-								disabled={updatingOrderId === order.orderId}
-								onClick={() => void handleAction(order.orderId, action)}
-							>
-								{action === 'cancel' && order.orderStatus === 'placed'
-									? 'Reject'
-									: actionLabels[action]}
-							</button>
+							{(actionsByStatus[order.orderStatus] ?? []).map((action) => action === 'cancel' ? (
+								<CancelOrderButton key={action} role="restaurant" orderId={order.orderId}
+									disabled={updatingOrderId === order.orderId}
+									onConfirm={async reason => {
+										const updated = await updateRestaurantOrder(token, order.orderId, 'cancel', reason);
+										setCancelledOrder(updated);
+										setOrders(current => current.map(item => item.orderId === updated.orderId ? updated : item));
+									}} />
+							) : (
+								<button key={action} type="button" className="btn"
+									disabled={updatingOrderId === order.orderId}
+									onClick={() => void handleAction(order.orderId, action)}>
+									{actionLabels[action]}
+								</button>
 							))}
 							{orderActionError?.orderId === order.orderId && (
 							<p className="order-action-error" role="alert">
@@ -484,6 +496,7 @@ export default function RestaurantDashboard({ token }: RestaurantDashboardProps)
 									<td>#{order.orderId}</td>
 									<td>{new Date(order.createdAt).toLocaleString()}</td>
 									<td>
+										<CancellationNote order={order} />
 										{order.items.map((item, index) => (
 											<div key={`${item.itemName}-${index}`}>
 												{item.quantity} x {item.itemName}

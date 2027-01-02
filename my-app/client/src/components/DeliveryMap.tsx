@@ -6,7 +6,7 @@ import { getCourierMapMarkers } from './courierMapMarkers';
 interface Props {
   token: string;
   orderId: number;
-  onStatus?: (id: number, status: Tracking['status']) => void;
+  onStatus?: (id: number, status: Tracking['status'], cancellation: Tracking['cancellation']) => void;
 }
 
 export function DeliveryMap({ token, orderId, onStatus }: Props) {
@@ -24,7 +24,7 @@ export function DeliveryMap({ token, orderId, onStatus }: Props) {
         if (controller.signal.aborted) return;
         setError(false);
         setData({ ...result, receivedAt: performance.now() });
-        onStatus?.(orderId, result.status);
+        onStatus?.(orderId, result.status, result.cancellation);
       } catch {
         if (controller.signal.aborted) return;
         setError(true);

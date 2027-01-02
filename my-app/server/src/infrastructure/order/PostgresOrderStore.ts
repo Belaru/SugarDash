@@ -14,6 +14,8 @@ import type {
 interface OrderRow {
     order_id: string;
     orderStatus: string;
+    cancelled_by: 'customer' | 'restaurant' | null;
+    cancellation_reason: string | null;
     created_at: Date | string;
     updated_at: Date | string;
     customerID: string;
@@ -79,6 +81,8 @@ function toOrder(rows: OrderRow[]): Order | null {
 
     return new Order({
         id: String(row.order_id),
+        cancellation: row.cancelled_by && row.cancellation_reason
+            ? { by: row.cancelled_by, reason: row.cancellation_reason } : undefined,
         customerId: String(row.customerID),
         restaurantId: String(row.restaurantID),
         lines,
@@ -88,7 +92,7 @@ function toOrder(rows: OrderRow[]): Order | null {
 }
 
 const orderSelect = `
-    SELECT o.order_id, o."orderStatus", o.created_at, o.updated_at,
+    SELECT o.order_id, o."orderStatus", o.cancelled_by, o.cancellation_reason, o.created_at, o.updated_at,
         o."customerID", o."restaurantID", l."orderLineID", l."itemID",
         l."itemQuantity", l.unitprice, l.itemnamesnapshot
     FROM public.orders o
@@ -230,7 +234,8 @@ export class PostgresOrderStore implements OrderRepository, OrderCatalog {
     ): Promise<boolean> {
         const result = await client.query(
             `UPDATE public.orders
-             SET "orderStatus" = $2, updated_at = $3
+             SET "orderStatus" = $2, updated_at = $3,
+                 cancelled_by = $5, cancellation_reason = $6
              WHERE order_id = $1 AND "orderStatus" = $4
              AND (
                  $2 <> 'preparing'
@@ -249,6 +254,8 @@ export class PostgresOrderStore implements OrderRepository, OrderCatalog {
                 domainStatusToDatabase(order.status),
                 order.updatedAt,
                 domainStatusToDatabase(expectedStatus),
+                order.cancellation?.by ?? null,
+                order.cancellation?.reason ?? null,
             ],
         );
 

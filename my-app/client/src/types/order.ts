@@ -17,6 +17,7 @@ export interface OrderItem {
 }
 
 export interface Order {
+	cancellation?: { by: 'customer' | 'restaurant'; reason: string };
 	orderId: number;
 	orderStatus: OrderStatus;
 	createdAt: string;

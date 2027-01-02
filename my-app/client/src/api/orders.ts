@@ -26,6 +26,7 @@ async function request<T>(token: string, path: string, init?: RequestInit): Prom
 type Point = { latitude: number; longitude: number };
 
 export interface Tracking {
+  cancellation?: Order['cancellation'];
   status: Order['orderStatus'];
   trip: {
     restaurant: Point & { restaurantName: string };
@@ -51,8 +52,8 @@ export function placeOrder(token: string, order: PlaceOrderRequest): Promise<Ord
   return request<Order>(token, "", { method: "POST", body: JSON.stringify(order) });
 }
 
-export function cancelOrder(token: string, orderId: number): Promise<Order> {
-  return request<Order>(token, `/${orderId}/cancel`, { method: "POST" });
+export function cancelOrder(token: string, orderId: number, reason: string): Promise<Order> {
+  return request<Order>(token, `/${orderId}/cancel`, { method: "POST", body: JSON.stringify({ reason }) });
 }
 
 export function listRestaurantOrders(token: string): Promise<Order[]> {
@@ -65,8 +66,9 @@ export function updateRestaurantOrder(
   token: string,
   orderId: number,
   action: RestaurantOrderAction,
+  reason?: string,
 ): Promise<Order> {
-  return request<Order>(token, `/restaurant/${orderId}/${action}`, { method: "POST" });
+  return request<Order>(token, `/restaurant/${orderId}/${action}`, { method: "POST", body: reason ? JSON.stringify({ reason }) : undefined });
 }
 
 export type { Order, OrderStatus } from "../types/order";

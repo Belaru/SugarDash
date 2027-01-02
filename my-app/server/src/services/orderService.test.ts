@@ -271,12 +271,16 @@ describe("OrderService", () => {
 		const harness = createHarness();
 		const order = await harness.service.placeOrder(validRequest);
 
-		assert.equal((await harness.service.cancelOrder(order.id)).status, OrderStatus.CANCELLED);
+		for (const invalid of [undefined, 5, "   ", "x".repeat(301)]) {
+			await assert.rejects(() => harness.service.cancelOrder(order.id, invalid), { code: "VALIDATION" });
+		}
+		assert.equal((await harness.service.cancelOrder(order.id, " Wrong address ")).status, OrderStatus.CANCELLED);
+		assert.deepEqual(order.cancellation, { by: 'customer', reason: 'Wrong address' });
 		assert.deepEqual(
 			harness.persistedTransitions.map(({ previousStatus, status }) => [previousStatus, status]),
 			[[OrderStatus.PLACED, OrderStatus.CANCELLED]],
 		);
-		await assert.rejects(() => harness.service.cancelOrder(order.id), { code: "CONFLICT" });
+		await assert.rejects(() => harness.service.cancelOrder(order.id, "Wrong address"), { code: "CONFLICT" });
 	});
 
 	it("rejects cancellation after the restaurant has accepted the order", async () => {
@@ -289,7 +293,7 @@ describe("OrderService", () => {
 		}, OrderStatus.ACCEPTED);
 		const harness = createHarness({ existingOrder: acceptedOrder });
 
-		await assert.rejects(() => harness.service.cancelOrder(acceptedOrder.id), { code: "CONFLICT" });
+		await assert.rejects(() => harness.service.cancelOrder(acceptedOrder.id, "Wrong address"), { code: "CONFLICT" });
 		assert.equal(harness.savedOrders.get(acceptedOrder.id)?.status, OrderStatus.ACCEPTED);
 	});
 
@@ -378,7 +382,9 @@ describe("OrderService", () => {
 			user: { id: "staff-1", role: Role.RESTAURANT, restaurantId: "restaurant-1" },
 			existingOrder: preparingOrder,
 		});
-		assert.equal((await staff.service.cancelRestaurantOrder(preparingOrder.id)).status, OrderStatus.CANCELLED);
+		await assert.rejects(() => staff.service.cancelRestaurantOrder(preparingOrder.id, " "), { code: "VALIDATION" });
+		assert.equal((await staff.service.cancelRestaurantOrder(preparingOrder.id, "Sold out")).status, OrderStatus.CANCELLED);
+		assert.deepEqual(preparingOrder.cancellation, { by: 'restaurant', reason: 'Sold out' });
 
 		const readyOrder = new Order({
 			id: "order-ready",
@@ -391,7 +397,7 @@ describe("OrderService", () => {
 			user: { id: "staff-1", role: Role.RESTAURANT, restaurantId: "restaurant-1" },
 			existingOrder: readyOrder,
 		});
-		await assert.rejects(() => readyStaff.service.cancelRestaurantOrder(readyOrder.id), { code: "CONFLICT" });
+		await assert.rejects(() => readyStaff.service.cancelRestaurantOrder(readyOrder.id, "Sold out"), { code: "CONFLICT" });
 	});
 
 	it("hides another customer's order and detects a concurrent status change", async () => {
@@ -413,7 +419,7 @@ describe("OrderService", () => {
 			createdAt: new Date(),
 		});
 		const concurrentChange = createHarness({ existingOrder: conflictOrder, updateSucceeds: false });
-		await assert.rejects(() => concurrentChange.service.cancelOrder(conflictOrder.id), { code: "CONFLICT" });
+		await assert.rejects(() => concurrentChange.service.cancelOrder(conflictOrder.id, "Wrong address"), { code: "CONFLICT" });
 	});
 
 	it("tracks the customer's order without changing its state", async () => {

@@ -263,7 +263,7 @@ describe("PostgresOrderStore", () => {
 
         assert.deepEqual(
             calls[1].values,
-            ["81", "cancelled", order.updatedAt, "placed"]
+            ["81", "cancelled", order.updatedAt, "placed", null, null]
         );
 
         assert.match(

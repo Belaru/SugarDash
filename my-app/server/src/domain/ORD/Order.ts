@@ -1,7 +1,13 @@
 import { OrderLine } from './OrderLine.js';
 import { OrderStatus } from './OrderStatus.js';
 
+export interface Cancellation {
+  by: 'customer' | 'restaurant';
+  reason: string;
+}
+
 export interface NewOrder {
+  cancellation?: Cancellation;
   id: string;
   customerId: string;
   restaurantId: string;
@@ -27,6 +33,12 @@ export class Order {
   readonly restaurantId: string;
   readonly lines: ReadonlyArray<OrderLine>;
   readonly createdAt: Date;
+  private cancellationDetails?: Cancellation;
+
+  get cancellation(): Readonly<Cancellation> | undefined {
+    return this.cancellationDetails;
+  }
+
   private currentStatus: OrderStatus;
   private lastUpdatedAt: Date;
   private readonly statusChanges: OrderStatusChange[] = [];
@@ -41,6 +53,7 @@ export class Order {
       throw new Error('An order must contain at least one line.');
     }
 
+    this.cancellationDetails = order.cancellation;
     this.id = order.id;
     this.customerId = order.customerId;
     this.restaurantId = order.restaurantId;
@@ -75,15 +88,17 @@ export class Order {
     return () => this.observers.delete(observer);
   }
 
-  cancel(): void {
+  cancel(reason?: string): void {
     this.transition(OrderStatus.PLACED, OrderStatus.CANCELLED);
+    if (reason) this.cancellationDetails = { by: 'customer', reason };
   }
 
-  cancelByRestaurant(): void {
+  cancelByRestaurant(reason?: string): void {
     this.transition(
       [OrderStatus.PLACED, OrderStatus.ACCEPTED, OrderStatus.PREPARING],
       OrderStatus.CANCELLED,
     );
+    if (reason) this.cancellationDetails = { by: 'restaurant', reason };
   }
 
   accept(): void {

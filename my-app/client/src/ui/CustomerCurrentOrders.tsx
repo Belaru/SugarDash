@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { Order } from "../types/order";
 import type { CustomerOrderRating } from "../api/ratings";
+import { CancellationNote, CancelOrderButton } from './Cancellation';
 import "./CustomerCurrentOrders.css";
 
 interface CustomerCurrentOrdersProps {
@@ -10,7 +11,7 @@ interface CustomerCurrentOrdersProps {
   heading?: string;
   emptyMessage?: string;
   onTrackOrder(orderId: number): void;
-  onCancelOrder(orderId: number): Promise<void>;
+  onCancelOrder(orderId: number, reason: string): Promise<void>;
   onSubmitRating(orderId: number, restaurantRating: number, courierRating: number): Promise<void>;
 }
 
@@ -63,24 +64,11 @@ export function CustomerCurrentOrders({
   onCancelOrder,
   onSubmitRating,
 }: CustomerCurrentOrdersProps) {
-  const [message, setMessage] = useState("");
-  const [cancellingId, setCancellingId] = useState<number | null>(null);
-
-  async function cancel(orderId: number) {
-    setCancellingId(orderId);
-    setMessage("");
-    try {
-      await onCancelOrder(orderId);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to cancel the order.");
-    } finally {
-      setCancellingId(null);
-    }
-  }
-
   return (
     <section className="card">
       <h2 className="page-title">{heading}</h2>
+      {orders.some(order => order.orderStatus === 'placed') &&
+        <p className="muted">You can cancel until the restaurant accepts your order.</p>}
 
       {orders.length === 0 ? (
         <p className="muted">{emptyMessage}</p>
@@ -116,6 +104,7 @@ export function CustomerCurrentOrders({
                     <td>{restaurantNames[order.restaurantId] ?? `Restaurant #${order.restaurantId}`}</td>
                     <td>{new Date(order.createdAt).toLocaleString()}</td>
                     <td>
+                      <CancellationNote order={order} />
                       {order.items.map((item, i) => (
                         <div key={`${item.itemName}-${i}`}>
                           {item.quantity} x {item.itemName}
@@ -130,16 +119,8 @@ export function CustomerCurrentOrders({
                     </td>
                     <td className="col-actions">
                       {order.orderStatus === "placed" && (
-                        <div className="actions">
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            disabled={cancellingId === order.orderId}
-                            onClick={() => void cancel(order.orderId)}
-                          >
-                            {cancellingId === order.orderId ? "Cancelling..." : "Cancel order"}
-                          </button>
-                        </div>
+                        <CancelOrderButton role="customer" orderId={order.orderId}
+                          onConfirm={reason => onCancelOrder(order.orderId, reason)} />
                       )}
                       {order.orderStatus === 'delivered' && (
                         <OrderRatingForm
@@ -157,7 +138,7 @@ export function CustomerCurrentOrders({
         </div>
       )}
 
-      {message && <div role="alert" aria-live="assertive" className="alert alert-error">{message}</div>}
+
     </section>
   );
 }

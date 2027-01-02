@@ -1,0 +1,53 @@
+.cancel-dialog {
+  width: min(440px, 94vw);
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(18px, 4vw, 28px);
+  border: 0;
+  border-radius: 20px;
+  background: white;
+  color: #263f45;
+  box-shadow: 0 24px 64px #142d3840;
+}
+
+.cancel-dialog::backdrop { background: #10263388; }
+.cancel-dialog h2 { margin: 0; font-size: 1.35rem; }
+.cancel-dialog p { margin: 8px 0 20px; line-height: 1.5; color: #50666e; }
+.cancel-dialog label { display: block; margin: 14px 0; font-weight: 650; }
+.cancel-dialog select,
+.cancel-dialog textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+  padding: 11px;
+  margin-top: 7px;
+  border-radius: 10px;
+  border: 1px solid #adbec3;
+  color: inherit;
+  background: white;
+  resize: vertical;
+}
+
+.cancel-dialog small { display: block; text-align: right; color: #566c74; }
+.cancel-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+.cancel-buttons button[type="submit"] { background: #ac3738; color: white; }
+.cancel-buttons button[type="submit"]:hover:enabled { background: #862429; }
+.cancel-buttons button:disabled { opacity: .55; }
+
+.cancellation-note {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #c8664e;
+  border-radius: 6px;
+  background: #fff4ef;
+  color: #523730;
+  min-width: 165px;
+  max-width: 34rem;
+  font-size: .9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cancellation-note strong { display: block; color: #943f30; margin-bottom: 3px; }

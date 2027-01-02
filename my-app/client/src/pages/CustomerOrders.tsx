@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { cancelOrder, getCustomerOrder, listCustomerOrders, placeOrder } from '../api/orders';
 import { getCustomerProfile, saveCustomerProfile, type CustomerProfile } from '../api/customerProfile';
+import { CancellationNote } from '../ui/Cancellation';
 import { DeliveryMap } from '../components/DeliveryMap';
 import { MapWidget } from '../components/MapWidget';
 import { getOpenRestaurantMarkers } from '../components/restaurantMapMarkers';
@@ -86,6 +87,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
   const [restaurantRatingsError, setRestaurantRatingsError] = useState<string | null>(null);
   const [restaurantRefreshError, setRestaurantRefreshError] = useState<string | null>(null);
   const [mapTileError, setMapTileError] = useState<string | null>(null);
+  const [cancelledId, setCancelledId] = useState<number | null>(null);
   const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
   const [trackingOrderId, setTrackingOrderId] = useState('');
   const [trackingOrder, setTrackingOrder] = useState(false);
@@ -107,11 +109,11 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     setMapTileError('Map tiles could not be loaded. Check your connection.');
   }, []);
   const [placingPin, setPlacingPin] = useState(false);
-  const trackStatus = useCallback((id: number, orderStatus: Order['orderStatus']) => {
+  const trackStatus = useCallback((id: number, orderStatus: Order['orderStatus'], cancellation: Order['cancellation']) => {
     setTrackedOrder(order => order?.orderId === id && order.orderStatus !== orderStatus
-      ? { ...order, orderStatus } : order);
+      ? { ...order, orderStatus, cancellation } : order);
     setOrders(current => current.map(order => order.orderId === id && order.orderStatus !== orderStatus
-      ? { ...order, orderStatus } : order));
+      ? { ...order, orderStatus, cancellation } : order));
   }, []);
   const profileLoading = loadedProfileToken !== token;
   const profileComplete = Boolean(
@@ -285,7 +287,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
         }
       });
     return () => { active = false; };
-  }, [token]);
+  }, [token, view]);
 
   const selectedRestaurant = restaurants.find(
     (restaurant) => restaurant.restaurantId === selectedRestaurantId
@@ -392,8 +394,9 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
     }
   }
 
-  async function handleCancelOrder(orderId: number) {
-    const updatedOrder = await cancelOrder(token, orderId);
+  async function handleCancelOrder(orderId: number, reason: string) {
+    const updatedOrder = await cancelOrder(token, orderId, reason);
+    setCancelledId(orderId);
     setTrackedOrder((current) => current?.orderId === orderId ? updatedOrder : current);
     setOrders((current) => current.map((order) => order.orderId === orderId ? updatedOrder : order));
     try {
@@ -771,6 +774,7 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
                     ?? `Restaurant #${trackedOrder.restaurantId}`}
                   {' · '}Placed {new Date(trackedOrder.createdAt).toLocaleString()}
                 </p>
+                <CancellationNote order={trackedOrder} />
                 {!historicalOrderStatuses.has(trackedOrder.orderStatus) && (
                   <DeliveryMap key={trackedOrder.orderId} orderId={trackedOrder.orderId}
                     token={token} onStatus={trackStatus} />
@@ -790,6 +794,12 @@ export default function CustomerOrders({ token }: CustomerOrdersProps) {
             )}
           </section>
 
+          {cancelledId !== null && (
+            <div role="status" className="alert alert-success">
+              Order #{cancelledId} cancelled. The restaurant can see your reason in Order History.
+              <button className="link-btn" type="button" onClick={() => setCancelledId(null)}>Dismiss</button>
+            </div>
+          )}
           <CustomerCurrentOrders
             orders={currentOrders}
             restaurantNames={Object.fromEntries(

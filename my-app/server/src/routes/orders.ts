@@ -78,6 +78,7 @@ function serializeOrder(order: Order, calculator: FareCalculator) {
   return {
     orderId: Number(order.id),
     orderStatus: order.status.toLowerCase(),
+    cancellation: order.cancellation,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     customerId: Number(order.customerId),
@@ -206,7 +207,7 @@ router.post(
 
 router.post("/restaurant/:orderId/cancel", async (request, response) => {
   try {
-    const order = await createOrderService(request).cancelRestaurantOrder(String(request.params.orderId));
+    const order = await createOrderService(request).cancelRestaurantOrder(String(request.params.orderId), request.body?.reason);
     response.json(serializeOrder(order, await createFareCalculator()));
   } catch (error) {
     sendError(response, error);
@@ -228,7 +229,7 @@ router.get("/:orderId/tracking", async (request, response) => {
     const { rows: [row] } = await pool.query(
       `SELECT CASE o."orderStatus" WHEN 'received' THEN 'placed' WHEN 'rejected' THEN 'cancelled'
                 ELSE o."orderStatus" END AS "orderStatus", r."restaurantName", r."restaurantPosition",
-              c."courierPosition", d.latitude, d.longitude,
+              o.cancelled_by, o.cancellation_reason, c."courierPosition", d.latitude, d.longitude,
               EXTRACT(EPOCH FROM (now() - CASE WHEN o."orderStatus" = 'picked_up'
                 THEN COALESCE(rd.pickup_time, o.updated_at) ELSE a.assigned_at END)) * 1000 AS elapsed
        FROM public.orders o
@@ -243,7 +244,11 @@ router.get("/:orderId/tracking", async (request, response) => {
       [id, account.role, account.accountID],
     );
     if (!row) return response.status(404).json({ error: "Order tracking unavailable." });
-    if (!row.courierPosition) return response.json({ status: row.orderStatus, trip: null });
+    if (!row.courierPosition) return response.json({
+      status: row.orderStatus,
+      trip: null,
+      cancellation: row.cancelled_by ? { by: row.cancelled_by, reason: row.cancellation_reason } : undefined,
+    });
     const delivering = row.orderStatus === 'picked_up';
     const restaurant = parseCoordinates(row.restaurantPosition);
     const destination = Number.isFinite(row.latitude) && Number.isFinite(row.longitude)
@@ -274,7 +279,7 @@ router.get("/:orderId", async (request, response) => {
 
 router.post("/:orderId/cancel", async (request, response) => {
   try {
-    const order = await createOrderService(request).cancelOrder(String(request.params.orderId));
+    const order = await createOrderService(request).cancelOrder(String(request.params.orderId), request.body?.reason);
     response.json(serializeOrder(order, await createFareCalculator()));
   } catch (error) {
     sendError(response, error);
